@@ -1712,6 +1712,7 @@ test "the browser asks whether the last tabs shall open, and the menu has those 
         let html = INTERFACE.replace("run('ui.ready')", "run('ui.ready'); setTimeout(() => { asked_at = -9999; run('ui.says', { text: $('last').innerText }); $what }, 3700)")
         // Each of the three comes a second after the one before.
         let (asked, wrong, _) = interface_told(news, [], [], 1500.0, "", 1, .None, 0, "{SIDE}", 600.0, 1.0, false, html)
+        assert asked.any({ x => x.contains("\"ui.leave_last\"") }) != what.contains("open-last")
         assert "$wrong${asked.any({ x => x.contains(wanted) })}" == "true" && asked.any({ x => x.contains("Open your last 3 tabs again?") && x.contains("Sea, Maps and 1 more") })
     }
 }

@@ -2261,6 +2261,8 @@ const earlier_rows = () => bunches.times.map(t => {
     e.onclick = c => {
         close_sheet()
         run(c.target.closest('.forget') ? 'ui.drop_earlier' : 'ui.open_earlier', { when: t.when })
+        // Whoever picks these has answered the question about the last ones.
+        if (lately && !c.target.closest('.forget')) lately = null, run('ui.leave_last'), draw()
     }
     return e
 })
