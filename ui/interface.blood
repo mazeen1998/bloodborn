@@ -354,6 +354,8 @@ input::placeholder { color: var(--soft); }
 .beside #sheet { box-shadow: 0 0 0 100vmax var(--strip); }
 /* What is around each ends in the middle between two, or it would lie on the frame of the other one. */
 .pane { position: fixed; top: var(--top); bottom: var(--edge); border-radius: var(--corner); box-shadow: 0 0 0 1px var(--line), 0 0 0 8px var(--strip); clip-path: inset(-8px -4px); pointer-events: none; }
+/* Above them is the address then. */
+html:not(.side) .pane { clip-path: inset(0 -4px); }
 .pane.at { box-shadow: 0 0 0 2px var(--dot), 0 0 0 8px var(--strip); }
 .flush .pane { border-radius: 0; }
 .flush .pane.at { box-shadow: inset 0 0 0 2px var(--dot), 0 0 0 8px var(--strip); }
