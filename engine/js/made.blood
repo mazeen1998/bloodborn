@@ -1,4 +1,4 @@
-/// Built-in scripts that are compiled before Hemoglobin is built, for releases. A page only takes them over, like a script that another thread has read, and that is a small part of the
+/// Built-in scripts that are compiled before Bloodborn is built, for releases. A page only takes them over, like a script that another thread has read, and that is a small part of the
 /// work. `made_ahead` makes a text of each, which `tools/pack.py` has written into `ready.blood`: numbers with five bits for each letter, and names as they are.
 namespace js
 
@@ -116,7 +116,7 @@ priv fn put_chars(mut out: str, x: Chars) {
     }
 }
 
-/// Takes over a script that `made_ahead` compiled. `found`: the numbers that its own helpers have here. `false`: this isn't that script or was made for another Hemoglobin, or it calls
+/// Takes over a script that `made_ahead` compiled. `found`: the numbers that its own helpers have here. `false`: this isn't that script or was made for another Bloodborn, or it calls
 /// something that isn't there.
 fn Vm.take_made(mut vm: Vm, text: str, source: str, found: Map<u32, u32>) -> bool {
     let b: [u8] = text

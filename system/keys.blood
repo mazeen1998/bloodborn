@@ -230,7 +230,7 @@ priv fn Browser.advice(b: Browser, k: u64, all: u64, ready: u64) -> str {
     if c.is_known { return if may_plug { "You can add a security key as well: plug it in." } else { "" } }
     if c.wish.new.is_none() && b.may_use_own(c.page) { return "There is no passkey for ${c.rp} on this computer.${if may_plug { " If it is on a security key, plug that in." } else { "" }}" }
     if may_plug { return "Plug in your security key." }
-    if b.profile.folder == "" { "A private window keeps no passkeys." } else if !b.has_keyring() { "This desktop has no keyring, and without one no passkey can stay on this computer." } else { "${c.rp} wants a kind of passkey that Hemoglobin can't make." }
+    if b.profile.folder == "" { "A private window keeps no passkeys." } else if !b.has_keyring() { "This desktop has no keyring, and without one no passkey can stay on this computer." } else { "${c.rp} wants a kind of passkey that Bloodborn can't make." }
 }
 
 /// Has a security key do what the page wants, in place of the one that was to do it before.
@@ -277,7 +277,7 @@ priv fn Browser.lose_key(mut b: Browser, k: u64, i: u64, why: fido.Why) needs { 
         .Paused => "The PIN was wrong too often. Take the security key out, plug it in again and try once more."
         .Locked => "This security key is locked, since its PIN was wrong too often. Only a reset opens it again, and that takes everything from it."
         .Denied => "The security key was busy, or somebody said no on it."
-        .Forbidden => "Hemoglobin may not open your security key. On Linux systemd's rules allow it, or the package libfido2."
+        .Forbidden => "Bloodborn may not open your security key. On Linux systemd's rules allow it, or the package libfido2."
         .Broken | .Gone => "Something went wrong with the security key."
     } }
 }

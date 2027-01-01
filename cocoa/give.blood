@@ -2,7 +2,7 @@
 namespace cocoa
 
 /// A tab, which is for windows of the same browser only.
-const TAB: str = "io.hemoglobin.tab"
+const TAB: str = "io.github.mazeen1998.bloodborn.tab"
 
 const COPY: u64 = 1
 const MOVE: u64 = 16

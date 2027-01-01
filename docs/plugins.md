@@ -27,13 +27,13 @@ and `page.css`. What the page says itself is stronger, so add `!important`:
     .mw-page-container { max-width: none !important }
     .mw-body { grid-template-columns: minmax(0, 1fr) min-content !important }
 
-Close Hemoglobin and start it with the plugin, from the folder that contains `wide-wikipedia`:
+Close Bloodborn and start it with the plugin, from the folder that contains `wide-wikipedia`:
 
-    hemo --plugin ./wide-wikipedia https://en.wikipedia.org/wiki/Blood
+    bloodborn --plugin ./wide-wikipedia https://en.wikipedia.org/wiki/Blood
 
 The larger the window, the more you see of it. It is there until you close that window. After a change, start it again. To keep your own window open meanwhile, start a browser of its own for it:
 
-    hemo --session try --plugin ./wide-wikipedia https://en.wikipedia.org/wiki/Blood
+    bloodborn --session try --plugin ./wide-wikipedia https://en.wikipedia.org/wiki/Blood
 
 ## Minute 3: a key
 
@@ -55,7 +55,7 @@ and `main.js`. It runs on its own, apart from all pages, hears of each page that
         })
     })
 
-Start `hemo --plugin ./faster`, open a page with a film, start it and press `]`.
+Start `bloodborn --plugin ./faster`, open a page with a film, start it and press `]`.
 
 `"*"` means all websites. Name only those that you need: whoever adds your plugin reads that list.
 
@@ -74,11 +74,11 @@ and `main.js`:
 
     hemo.command('shout', 'The words that you selected, louder', ({ selection, args }) => (selection || args.join(' ')).toUpperCase())
 
-Start `hemo --plugin ./shout https://example.com`, select some words there, and choose "The words that you selected, louder" in the menu of the right mouse button. Or type `louder` in the address bar and choose it below. A command gets the selected words without any `pages`. What it answers is shown to the user, who can copy it. It has two minutes for that, and 30 seconds when an agent calls it.
+Start `bloodborn --plugin ./shout https://example.com`, select some words there, and choose "The words that you selected, louder" in the menu of the right mouse button. Or type `louder` in the address bar and choose it below. A command gets the selected words without any `pages`. What it answers is shown to the user, who can copy it. It has two minutes for that, and 30 seconds when an agent calls it.
 
-It is a command at a terminal as well. Nothing is selected there, and the words behind it come as `args`: `hemo --once --plugin ./shout shout hello` answers "HELLO". With `hemo --plugin ./shout mcp` an agent finds it among its `commands`, and calls `["shout", "hello"]`.
+It is a command at a terminal as well. Nothing is selected there, and the words behind it come as `args`: `bloodborn --once --plugin ./shout shout hello` answers "HELLO". With `bloodborn --plugin ./shout mcp` an agent finds it among its `commands`, and calls `["shout", "hello"]`.
 
-By default a terminal command uses a browser of its own, not your usual window. Without `--once` it stays in the background. Give it a name with `hemo --session loud --plugin ./shout shout hello`. Repeat `--plugin ./shout` so Hemoglobin knows you mean the command, not the folder. It only loads the plugin at startup, so before trying a change run `hemo --session loud quit`.
+By default a terminal command uses a browser of its own, not your usual window. Without `--once` it stays in the background. Give it a name with `bloodborn --session loud --plugin ./shout shout hello`. Repeat `--plugin ./shout` so Bloodborn knows you mean the command, not the folder. It only loads the plugin at startup, so before trying a change run `bloodborn --session loud quit`.
 
 ## Minute 8: a panel
 
@@ -103,31 +103,31 @@ and `main.js`:
         })
     })
 
-Start `hemo --session note --plugin ./little-note`. Click the L beside the menu. If there isn't room for it, choose "Open Little note" in the menu instead. Type a line, press `Escape` and open it again. The panel is new, but the line is still there. Click "Copy" and paste it somewhere.
+Start `bloodborn --session note --plugin ./little-note`. Click the L beside the menu. If there isn't room for it, choose "Open Little note" in the menu instead. Type a line, press `Escape` and open it again. The panel is new, but the line is still there. Click "Copy" and paste it somewhere.
 
 The window puts the plugin's name above the panel. With `--plugin` the note lasts until you quit. To keep it for next time, add the plugin by its address as below.
 
 In `note.on('input', 'input', …)` the first `input` is the event and the second says which fields to listen to. [Notes](../plugin/examples/notes/main.js) keeps more than one note, lists those for the current website first and searches as you type.
 
-To try the panel with tabs at the side, quit and start `hemo --plugin ./little-note` without `--session`. In a wide window press `Ctrl+Shift+S` (`Shift+Command+S` on a Mac). Look for the L at the side or "Open Little note" in the menu.
+To try the panel with tabs at the side, quit and start `bloodborn --plugin ./little-note` without `--session`. In a wide window press `Ctrl+Shift+S` (`Shift+Command+S` on a Mac). Look for the L at the side or "Open Little note" in the menu.
 
 ## Minute 9: give it to others
 
 Put the folder on GitHub, or on any `https:` server. One link in your README is all that people need. On GitHub it leads to the file itself, behind "Raw":
 
-    [Add to Hemoglobin](https://raw.githubusercontent.com/you/shout/HEAD/plugin.json)
-    [Add to Hemoglobin](https://raw.githubusercontent.com/you/plugins/HEAD/shout/plugin.json)
-    [Add to Hemoglobin](https://example.com/shout/plugin.json)
+    [Add to Bloodborn](https://raw.githubusercontent.com/you/shout/HEAD/plugin.json)
+    [Add to Bloodborn](https://raw.githubusercontent.com/you/plugins/HEAD/shout/plugin.json)
+    [Add to Bloodborn](https://example.com/shout/plugin.json)
 
-The first is for a repository that is the plugin, the second for one with a folder for each. Open the link in Hemoglobin and you'll see "This is a plugin for Hemoglobin." Choose "What it may do". You can then choose "Read its files" before you say "No" or "Add".
+The first is for a repository that is the plugin, the second for one with a folder for each. Open the link in Bloodborn and you'll see "This is a plugin for Bloodborn." Choose "What it may do". You can then choose "Read its files" before you say "No" or "Add".
 
 Whoever only knows its name writes `you/shout`, or that address, in Settings, "Plugins", and presses "Look at it". At a terminal it is one line, and the question comes in the window that is open:
 
-    hemo plugin add you/shout
+    bloodborn plugin add you/shout
 
 To see the question before anybody else does, run `python3 -m http.server --bind 127.0.0.1` in the folder `shout` and open `http://localhost:8000/plugin.json`. On macOS 26 the system first asks whether Python may find devices on local networks: the page comes once you have answered, and either answer will do.
 
-Whoever adds it gets a copy of the files as they are at that moment. Hemoglobin checks for newer files on its own at most once a day. To check now, open the address of `plugin.json` again and choose "Look for a newer one".
+Whoever adds it gets a copy of the files as they are at that moment. Bloodborn checks for newer files on its own at most once a day. To check now, open the address of `plugin.json` again and choose "Look for a newer one".
 
 In Settings, "Plugins", the button beside the name says "Update…" instead of "Change" when there's a newer copy. Open that menu and choose "Update…" to see what's new before you decide. The same menu has "Turn off" and "Remove, with what it kept". To bring the plugin and its data back, choose "Undo" while the notice is there.
 
@@ -136,11 +136,6 @@ Give your repository the topic `hemoglobin-plugin`, so that others find it.
 ## What it may do
 
 It may do what stands in `plugin.json`, and nothing else. Each key is a sentence in the question that people read before they say yes, such as "Read and change pages on example.com and do anything you can do there".
-
-<picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/add-dark.webp">
-    <img src="assets/add-light.webp" alt="Before adding Link keys, Hemoglobin asks whether to let it read and change pages on all websites. You can read its files first.">
-</picture>
 
 | Key | |
 |---|---|
@@ -202,6 +197,6 @@ The HTML can have `<style>`, buttons, fields, tables and simple drawings. In a p
 
 ## While you write
 
-- `hemo --plugin DIR` starts Hemoglobin with it, and [`plugin/examples`](../plugin/examples) has six to learn from, and to copy.
+- `bloodborn --plugin DIR` starts Bloodborn with it, and [`plugin/examples`](../plugin/examples) has six to learn from, and to copy.
 - What goes wrong in `main.js` stands in Settings, below the plugin's name, but not "The page is gone": that comes when somebody leaves a page while you ask something of it.
 - **A folder without `"api": 1` is one of your own** and may do everything that you may, with `hemo.run` for every command of the browser. It can't be added from an address.

@@ -34,7 +34,7 @@ pub fn Remote.show(mut r: Remote, m: Option<page.Media>, cover: Option<view pain
     if (if r.shown is .Some(old) { old.cover } else { 0 }) != (if m is .Some(x) { x.cover } else { 0 }) {
         if r.cover != "" { std.sys.Fs.remove(r.cover) ?? () }
         // Desktops read it from a file, and take another picture for another one only by its name.
-        r.cover = if cover is .Some(c) && m is .Some(x) && r.bus.fd >= 0 && room != "" { "$room/hemoglobin-cover-$us-${x.cover}.png" } else { "" }
+        r.cover = if cover is .Some(c) && m is .Some(x) && r.bus.fd >= 0 && room != "" { "$room/bloodborn-cover-$us-${x.cover}.png" } else { "" }
         if r.cover != "" && cover is .Some(c) { std.sys.Fs.write_atomic(r.cover, web.encode_picture(c, .None, "image/png", 1.0).0) ?? () }
     }
     r.tell(m, us, now())
@@ -59,7 +59,7 @@ fn Remote.tell(mut r: Remote, m: Option<page.Media>, us: str, now: f64) {
         }
         return
     }
-    v.text("$PLAYERS.hemoglobin.instance$us")
+    v.text("$PLAYERS.bloodborn.instance$us")
     let do_not_wait: u32 = 4
     if m.is_some() { v.word(do_not_wait) }
     let _ = r.bus.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", if m.is_some() { "RequestName" } else { "ReleaseName" }, if m.is_some() { "su" } else { "s" }, v.bytes)
@@ -74,7 +74,7 @@ pub fn Remote.close(mut r: Remote) needs { std.os.Libc } {
     r.bus = Bus.new(-1)
 }
 
-priv const TRACK: str = "/org/hemoglobin/playing"
+priv const TRACK: str = "/org/bloodborn/playing"
 
 /// Seconds, as MPRIS counts them.
 priv fn micros(seconds: f64) -> i64 { (seconds * 1.0e6).to_i64() }
@@ -140,7 +140,7 @@ priv fn Remote.put(r: Remote, mut v: Values, of: str, name: str, now: f64) -> bo
     match name {
         "Identity" | "DesktopEntry" | "PlaybackStatus" => {
             v.of("s")
-            v.text(match name { "Identity" => "Hemoglobin", "DesktopEntry" => "hemoglobin", _ => if m.plays { "Playing" } else { "Paused" } })
+            v.text(match name { "Identity" => "Bloodborn", "DesktopEntry" => "bloodborn", _ => if m.plays { "Playing" } else { "Paused" } })
         }
         "SupportedUriSchemes" | "SupportedMimeTypes" => {
             v.of("as")

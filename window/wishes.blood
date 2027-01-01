@@ -100,7 +100,7 @@ pub fn Wishes.settle(mut w: Wishes) needs { std.sys.Fs } {
 fn Bus.move_out(mut b: Bus, within: str, us: str, children: str) {
     if !within.contains("/app-") { return }
     let v = Values.new()
-    for x in ["app-hemoglobin-$us.scope", "fail"] { v.text(x) }
+    for x in ["app-bloodborn-$us.scope", "fail"] { v.text(x) }
     let all = v.begin(8)
     v.group()
     v.text("OOMPolicy")
@@ -213,7 +213,7 @@ priv fn Wishes.see_to_screen(mut w: Wishes) {
     let v = Values.new()
     if w.awake_by != 0 || w.is_awake == (w.awake != 0) { return }
     if w.is_awake {
-        v.text("Hemoglobin")
+        v.text("Bloodborn")
         v.text("A page plays a film")
         w.awake_by = w.bus.call(SAVER, "/org/freedesktop/ScreenSaver", SAVER, "Inhibit", "ss", v.bytes, false)
     } else {

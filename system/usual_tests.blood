@@ -12,7 +12,7 @@ test "somebody who used it for a week is asked once whether links open here" {
             b.offered_usual()
             assert !b.offers_usual()
             if std.os.linux() {
-                for (said, want) in [("other.desktop\n", false), ("hemoglobin.desktop\n", true), ("", true)] {
+                for (said, want) in [("other.desktop\n", false), ("bloodborn.desktop\n", true), ("", true)] {
                     std.sys.Fs.write("${dir.path()}/usual.now", std.bytes.of_str(said)) ?? ()
                     assert b.is_usual() == .Some(want)
                 }
@@ -25,27 +25,27 @@ test "somebody who used it for a week is asked once whether links open here" {
 test "links open in an AppImage and in an unpacked archive, though nobody installed them" {
     if !(std.os.target() is .Linux) { return }
     provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
-        let entry = std.sys.Fs.read_text("packaging/hemoglobin.desktop")?
+        let entry = std.sys.Fs.read_text("packaging/bloodborn.desktop")?
         with_lab(true) { mut b =>
             let root = home()
-            let (image, made) = ("$root/My Browser.AppImage", "$root/applications/hemoglobin.desktop")
+            let (image, made) = ("$root/My Browser.AppImage", "$root/applications/bloodborn.desktop")
             // Nobody asks the real desktop.
             for (name, value) in [("PATH", ""), ("APPIMAGE", image.clone()), ("APPDIR", "$root/mount"), ("XDG_DATA_DIRS", "$root/system")] { std.sys.Env.TestControl.set(name, value) }
             for x in ["mount/usr/share/applications", "mount/usr/share/icons/hicolor/scalable/apps", "system/applications"] { std.sys.Fs.make_dir_all("$root/$x") ?? () }
-            for (path, text) in [(image.clone(), ""), ("$root/mount/usr/share/applications/hemoglobin.desktop", entry), ("$root/mount/usr/share/icons/hicolor/scalable/apps/hemoglobin.svg", "<svg/>"), ("$root/system/applications/hemoglobin.desktop", "")] {
+            for (path, text) in [(image.clone(), ""), ("$root/mount/usr/share/applications/bloodborn.desktop", entry), ("$root/mount/usr/share/icons/hicolor/scalable/apps/bloodborn.svg", "<svg/>"), ("$root/system/applications/bloodborn.desktop", "")] {
                 std.sys.write_text(path, text) ?? ()
             }
             // One that a package brought is enough.
             b.become_usual()
             assert !(std.sys.Fs.exists(made) ?? true)
-            std.sys.Fs.remove("$root/system/applications/hemoglobin.desktop") ?? ()
+            std.sys.Fs.remove("$root/system/applications/bloodborn.desktop") ?? ()
             b.become_usual()
             let ours = std.sys.Fs.read_text(made) ?? ""
             // Nobody finds a program with a space in its path, so there is a link.
-            let link = "$root/.local/bin/hemo"
+            let link = "$root/.local/bin/bloodborn"
             assert ours.starts_with("[Desktop Entry]\nTryExec=$link\nType=") && ours.contains("\nExec=$link %U\n") && ours.contains("\nExec=$link --private\n") && (std.sys.Fs.read_link(link) ?? "") == image
-            assert (std.sys.Fs.read_text("$root/icons/hicolor/scalable/apps/hemoglobin.svg") ?? "") == "<svg/>"
-            let plain = "$root/Hämtningar/Hemoglobin-1.AppImage"
+            assert (std.sys.Fs.read_text("$root/icons/hicolor/scalable/apps/bloodborn.svg") ?? "") == "<svg/>"
+            let plain = "$root/Hämtningar/Bloodborn-1.AppImage"
             std.sys.Fs.make_dir_all("$root/Hämtningar") ?? ()
             std.sys.write_text(plain, "") ?? ()
             std.sys.Env.TestControl.set("APPIMAGE", plain.clone())

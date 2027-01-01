@@ -275,7 +275,7 @@ fn call_server() -> Option<Speaker> needs { std.sys.Env, std.sys.Fs, std.os.Libc
     hello.blob(cookie)
     s.say(hello)
     let name = Tags.new(SET_NAME, 1)
-    name.about("application.name", "Hemoglobin")
+    name.about("application.name", "Bloodborn")
     s.say(name)
     .Some(s)
 }

@@ -1041,7 +1041,7 @@ priv fn Browser.bring_copy(mut b: Browser, i: u64, c: page.Command) {
     b.pages[i].send(.Copied(b.agents[k].copied.clone()))
 }
 
-/// Gives a page a command of `hemo driver`, which finds the answer in `replies` under the number that this gives.
+/// Gives a page a command of `bloodborn driver`, which finds the answer in `replies` under the number that this gives.
 fn Browser.drive(mut b: Browser, number: u32, name: str, params: str) -> u32 needs { std.sys.Clock } {
     let id = b.take_number()
     let i = b.page(number) ?? return id

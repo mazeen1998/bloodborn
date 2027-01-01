@@ -1,0 +1,16 @@
+/// The plugin that is there from the start. It is one like any other, in the profile and in the settings, where you can turn it off or remove it.
+namespace hemo
+
+/// Where its newer versions are.
+priv const OWN_ADDRESS: str = "https://raw.githubusercontent.com/mazeen1998/bloodborn/HEAD/plugin/cookie-closer/plugin.json"
+/// It came with this program, so it has no commit of its own yet.
+priv const NO_COMMIT: str = "0000000000000000000000000000000000000000"
+
+/// Gives a profile our plugin, once: whoever removes it is rid of it.
+pub fn Browser.add_own_plugins(mut b: Browser) needs { Machine } {
+    let noted = "${b.profile.folder}/own-plugins"
+    if !b.may_install() || (std.sys.Fs.exists(noted) ?? true) { return }
+    if (try std.sys.Fs.write_atomic(noted, std.bytes.of_str("cookie-closer\n"))).is_err() { return }
+    let made = try PluginCopy.checked(OWN_ADDRESS, NO_COMMIT, COOKIE_CLOSER.0, COOKIE_CLOSER.1, "", "", wall_seconds())
+    if move made is .Ok(copy) { b.install_plugin(move copy) }
+}

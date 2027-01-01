@@ -1,6 +1,6 @@
 namespace js
 
-/// Built-in scripts by name, as `made_ahead` says them. There is none here: pages of a build for trying things out compile all of them, and nobody who works on Hemoglobin has to wait until
+/// Built-in scripts by name, as `made_ahead` says them. There is none here: pages of a build for trying things out compile all of them, and nobody who works on Bloodborn has to wait until
 /// they are made anew. `tools/pack.py` puts them in.
 priv const READY: [(str, str); 0] = []
 

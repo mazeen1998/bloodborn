@@ -1,7 +1,7 @@
 /// What the menu of our button in the task bar offers besides the usual: https://learn.microsoft.com/windows/win32/shell/taskbar-extensions
 namespace user32
 
-/// The words of `packaging/hemoglobin.desktop`, and what goes along with our name for each.
+/// The words of `packaging/bloodborn.desktop`, and what goes along with our name for each.
 priv const TASKS: [(str, str); 2] = [("New window", "--new-window"), ("New private window", "--private")]
 
 /// Tells Windows, which keeps that until somebody says something else, so once is enough for the program that is here now.

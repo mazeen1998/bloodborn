@@ -82,7 +82,7 @@ priv fn chain() -> Option<Chain> needs { Kit } {
 }
 
 /// What the key is called there, and whose it is.
-priv fn names() -> (Vec<u8>, Vec<u8>) { (std.bytes.of_str("Hemoglobin: the key for saved passwords"), std.bytes.of_str("Hemoglobin")) }
+priv fn names() -> (Vec<u8>, Vec<u8>) { (std.bytes.of_str("Bloodborn: the key for saved passwords"), std.bytes.of_str("Bloodborn")) }
 
 /// Puts the key to this address, or says why not.
 priv fn Chain.find(c: Chain, at: u64) -> i32 needs { Kit, Pointer } {

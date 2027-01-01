@@ -697,11 +697,11 @@ const MAX_ICON: u64 = 256 * 1024
 /// Pictures don't get larger than this, in device pixels.
 const MAX_SIDE: u32 = 16384
 
-pub const VERSION: str = "0.9.1"
+pub const VERSION: str = "0.1.0"
 
 /// Many sites serve only names they know: fonts.googleapis.com its good fonts, others anything at all. So this is the string of the
 /// browser that most know, as in all others, with our own name in the first brackets: at the end WhatsApp takes none that it doesn't know.
-pub const USER_AGENT: str = "Mozilla/5.0 (${if std.os.windows() { "Windows NT 10.0; Win64; x64" } else if std.os.macos() { "Macintosh; Intel Mac OS X 10_15_7" } else { "X11; Linux x86_64" }}; Hemoglobin/$VERSION) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+pub const USER_AGENT: str = "Mozilla/5.0 (${if std.os.windows() { "Windows NT 10.0; Win64; x64" } else if std.os.macos() { "Macintosh; Intel Mac OS X 10_15_7" } else { "X11; Linux x86_64" }}; Bloodborn/$VERSION) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
 
 /// Makes a browser, runs its network, and cleans up when `body` is done.
 // Inline, so that `body` may use the system: otherwise it would count as work for another thread.
@@ -862,7 +862,7 @@ pub fn Browser.open_private(b: Browser, addresses: [str]) needs { std.os.Libc, s
 
 /// How it is started.
 pub fn Browser.private_words(b: Browser, addresses: [str]) -> Vec<str> {
-    let out: Vec<str> = ["hemo", "--session", "", "--private", "--profile", if b.is_private() { b.options.private_of.clone() } else { b.options.profile.clone() }]
+    let out: Vec<str> = ["bloodborn", "--session", "", "--private", "--profile", if b.is_private() { b.options.private_of.clone() } else { b.options.profile.clone() }]
     for a in addresses { out.push(a.clone()) }
     out
 }
@@ -870,7 +870,7 @@ pub fn Browser.private_words(b: Browser, addresses: [str]) -> Vec<str> {
 /// Opens addresses in the browser that is the user's, whether that is there already or not.
 pub fn Browser.open_for_user(b: Browser, addresses: Vec<str>) needs { std.os.Libc, std.sys.ProcSys, std.sys.Env, Sockets } { let _ = start_alone(first_program(), b.words_for_user(addresses)) }
 pub fn Browser.words_for_user(b: Browser, addresses: [str]) -> Vec<str> {
-    let out: Vec<str> = ["hemo", "--session", "", "--profile", b.options.private_of.clone()]
+    let out: Vec<str> = ["bloodborn", "--session", "", "--profile", b.options.private_of.clone()]
     for a in addresses { out.push(a.clone()) }
     out
 }
@@ -2419,8 +2419,8 @@ fn Page.send_error(mut p: Page, url: str, message: str, again: bool, print: Opti
     p.send(.Body { id: 0, data: std.bytes.of_str(error_page(url, message, again, print, direct, plain)), done: true })
 }
 
-/// The four drops of `brand/mark.svg`, 512 wide and high.
-const MARK: str = "M248.9 281.3Q256 276.8 263.1 281.3L327.2 355.6C351.2 383.5 356.8 422.8 341.5 456.2C326.1 489.6 292.8 511 256 511C219.2 511 185.9 489.6 170.5 456.2C155.2 422.8 160.8 383.5 184.8 355.6ZM230.7 248.9Q235.2 256 230.7 263.1L156.4 327.2C128.5 351.2 89.2 356.8 55.8 341.5C22.4 326.1 1 292.8 1 256C1 219.2 22.4 185.9 55.8 170.5C89.2 155.2 128.5 160.8 156.4 184.8ZM263.1 230.7Q256 235.2 248.9 230.7L184.8 156.4C160.8 128.5 155.2 89.2 170.5 55.8C185.9 22.4 219.2 1 256 1C292.8 1 326.1 22.4 341.5 55.8C356.8 89.2 351.2 128.5 327.2 156.4ZM281.3 263.1Q276.8 256 281.3 248.9L355.6 184.8C383.5 160.8 422.8 155.2 456.2 170.5C489.6 185.9 511 219.2 511 256C511 292.8 489.6 326.1 456.2 341.5C422.8 356.8 383.5 351.2 355.6 327.2Z"
+/// The two cells of `brand/mark.svg`, 512 wide and high.
+const MARK: str = "M130 14L130 14C155.4 14 176 34.6 176 60L176 452C176 477.4 155.4 498 130 498L130 498C104.6 498 84 477.4 84 452L84 60C84 34.6 104.6 14 130 14ZM232 14C299.4 14 354 68.6 354 136C354 203.4 299.4 258 232 258C164.6 258 110 203.4 110 136C110 68.6 164.6 14 232 14ZM262 194C345.9 194 414 262.1 414 346C414 429.9 345.9 498 262 498C178.1 498 110 429.9 110 346C110 262.1 178.1 194 262 194ZM238 86C210.4 86 188 108.4 188 136C188 163.6 210.4 186 238 186C265.6 186 288 163.6 288 136C288 108.4 265.6 86 238 86ZM268 278C230.4 278 200 308.4 200 346C200 383.6 230.4 414 268 414C305.6 414 336 383.6 336 346C336 308.4 305.6 278 268 278Z"
 
 /// A network that wants a sign-in first may answer for the website or refuse the connection.
 priv fn may_need_wifi(address: str, message: str, problem: Option<(str, str)>) -> bool {
@@ -2447,7 +2447,7 @@ priv fn error_page(url: str, message: str, again: bool, print: Option<str> = .No
     let link = if again && url.starts_with("http") { "<p><a href=\"$u\">Try again</a>" } else { "" }
     if plain { link.push(" <a class=second href=\"$GO_PLAIN\">Open without encryption</a>") }
     if print is .Some(x) {
-        hint = "Routers and printers often make their own certificates. Compare this code with the one on your device. Choose “Open it anyway” only if they match. Hemoglobin will remember your choice until you quit."
+        hint = "Routers and printers often make their own certificates. Compare this code with the one on your device. Choose “Open it anyway” only if they match. Bloodborn will remember your choice until you quit."
         link = "<p class=soft>${page.escaped(x)}$link <a class=second href=\"$LET_IN\">Open it anyway</a>"
     } else if direct && again && may_need_wifi(url, message, problem) {
         hint.push("<p class=soft>On public Wi-Fi, check your computer's Wi-Fi settings for a sign-in request, then try again here.")
@@ -2490,27 +2490,27 @@ priv const MOST_NO_SCHEME: u64 = 100
 // shortcut: give the actual name or date once tls.io returns it with the error
 priv fn certificate_advice(host: str, reason: str) -> (str, str) {
     let tell = if reason == "unsupported" {
-        "This website uses a kind of key, signature or certificate check that Hemoglobin doesn't support yet. Don't sign in or pay here."
+        "This website uses a kind of key, signature or certificate check that Bloodborn doesn't support yet. Don't sign in or pay here."
     } else { "Don't sign in or pay here. Let the website know about the problem." }
     match reason {
         "expired" => ("The certificate that identifies $host has expired", "Your computer's clock may be ahead. Check the date and time. If they're right, the website may need to renew its certificate.")
         "future" => ("The certificate that identifies $host isn't valid yet", "Your computer's clock may be behind. Check the date and time. If they're right, try again later.")
         "name" => ("The server's certificate is for a different address, not $host", "Check the spelling of the address. If it's right, don't sign in or pay here.")
-        "unknown" => ("Hemoglobin can't trace the certificate for $host to anyone it trusts", "The website may not have sent all its certificates. Don't sign in or pay here. At work or school, ask whoever looks after your network.")
+        "unknown" => ("Bloodborn can't trace the certificate for $host to anyone it trusts", "The website may not have sent all its certificates. Don't sign in or pay here. At work or school, ask whoever looks after your network.")
         "changed" => ("The device at $host has a different certificate from the one you let in", "Check with whoever looks after the device.")
         "usage" => ("The certificate that $host sent isn't meant to identify a website", tell)
         "signature" => ("A signature on the certificate for $host is wrong", tell)
         "weak" => ("The key in the certificate for $host is too short", tell)
         "restricted" => ("Whoever signed the certificate for $host isn't allowed to vouch for it", tell)
-        "unreadable" => ("Hemoglobin can't read the certificate that $host sent", tell)
-        _ => ("Hemoglobin can't finish checking the certificate that $host sent", tell)
+        "unreadable" => ("Bloodborn can't read the certificate that $host sent", tell)
+        _ => ("Bloodborn can't finish checking the certificate that $host sent", tell)
     }
 }
 
 /// What a person can do about it.
 priv fn advice(why: str) -> str {
     if why.contains(BY_SCRIPT) { return "Ask whoever looks after your network for the address of the proxy, and enter it in the settings of this computer." }
-    if !std.os.windows() && why.contains("work or school sign-in") { return "Hemoglobin can use this kind of sign-in only on Windows. Ask whoever looks after your network which browser to use." }
+    if !std.os.windows() && why.contains("work or school sign-in") { return "Bloodborn can use this kind of sign-in only on Windows. Ask whoever looks after your network which browser to use." }
     for (words, hint) in [
         ("needs a client certificate", "Ask whoever runs the website which browser and certificate to use."),
         ("refused", "Is the server running, and is the port right?"),
@@ -2551,13 +2551,13 @@ test "the certificate warning names the site that failed and says what to do" {
         if why == "has expired" { assert text.contains("clock may be ahead") }
         if why == "isn't valid yet" { assert text.contains("clock may be behind") }
     }
-    let key = error_page(url, "Could not connect to last.example: its certificate uses a key that Hemoglobin doesn't support", true)
+    let key = error_page(url, "Could not connect to last.example: its certificate uses a key that Bloodborn doesn't support", true)
     assert key.contains("kind of key") && key.contains("Don't sign in or pay") && !key.contains("Let the website know")
     let why = "Could not connect to printer: nobody we trust has signed its certificate"
     let site = error_page(url, why, false)
     assert site.contains("Don't sign in or pay") && site.contains("work or school") && !site.contains("Try again")
     assert site.contains("may not have sent all its certificates")
-    let client = error_page(url, "The connection broke: the server needs a client certificate, but Hemoglobin can't send one", true)
+    let client = error_page(url, "The connection broke: the server needs a client certificate, but Bloodborn can't send one", true)
     assert client.contains("Ask whoever runs the website") && !client.contains("This connection isn't safe")
     let device = error_page("https://printer/", why, true, .Some("0A:1B"))
     assert device.contains("Compare this code") && device.contains("0A:1B") && device.contains("href=\"$LET_IN\"")

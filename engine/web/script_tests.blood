@@ -20,7 +20,7 @@ priv fn Stage.new(document: str) -> Stage {
     p.view.mac = false
     p.opening.url = "https://a.example/dir/page?q#top"
     p.opening.languages = ["en-US", "de"]
-    p.opening.user_agent = "Hemoglobin"
+    p.opening.user_agent = "Bloodborn"
     p.started = 1.0e12
     p.now = p.started
     p.vm.now = p.started

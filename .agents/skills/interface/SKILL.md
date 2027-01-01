@@ -1,6 +1,6 @@
 ---
 name: interface
-description: How the window of Hemoglobin looks, moves and answers, and how to change it without making it slower, louder or harder to use. Use it for anything in `ui/` that a person sees: tabs, the address bar, menus, sheets, questions, notices, Settings, plugins, icons, colours, movement.
+description: How the window of Bloodborn looks, moves and answers, and how to change it without making it slower, louder or harder to use. Use it for anything in `ui/` that a person sees: tabs, the address bar, menus, sheets, questions, notices, Settings, plugins, icons, colours, movement.
 ---
 
 # The interface

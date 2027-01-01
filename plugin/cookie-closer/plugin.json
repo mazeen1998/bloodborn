@@ -1,0 +1,6 @@
+{
+    "api": 1,
+    "name": "Cookie closer",
+    "about": "Says no to cookie questions: presses \"Reject all\" for you, and never \"Accept\"",
+    "pages": ["*"]
+}

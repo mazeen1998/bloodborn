@@ -76,8 +76,8 @@ const ORDER: u32 = 0x8000
 priv const BEAT: u32 = 0x8001
 const LIES: u32 = 0x8002
 
-const SHOWN: str = "Hemoglobin"
-const HIDDEN: str = "Hemoglobin orders"
+const SHOWN: str = "Bloodborn"
+const HIDDEN: str = "Bloodborn orders"
 
 fn see<T: std.Copy>(at: u64) -> T needs { std.Unsafe } { std.ffi.Ptr.from_raw<T>(at).read() }
 fn set<T: std.Copy>(at: u64, move x: T) needs { std.Unsafe } { std.ffi.MutPtr.from_raw<T>(at).write(move x) }

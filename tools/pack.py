@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the browser and packs it for others: as an archive for ~/.local or /usr/local, and as an AppImage, one file that runs as it is.
 Both run on any Linux with glibc 2.34, from 2021, or later, and are for the processor that this runs on: x86-64 or arm64. On a Mac it makes
-Hemoglobin.app in a zip, for that version of macOS and later, and on Windows a zip with hemo.exe, for x86-64 or with --arm for ARM.
+Bloodborn.app in a zip, for that version of macOS and later, and on Windows a zip with hemo.exe, for x86-64 or with --arm for ARM.
 
     tools/pack.py [FOLDER] [--arm] [--without-profile]
 
@@ -45,7 +45,7 @@ PROFILES = {
 }
 HERE = pathlib.Path(__file__).resolve().parent.parent
 SHARE = pathlib.Path('usr/share')
-LICENCES = [('doc/hemoglobin/LICENSE', 'LICENSE'), ('doc/hemoglobin/UNICODE-LICENSE.txt', 'UNICODE-LICENSE.txt'), ('doc/hemoglobin/HYPHENS-LICENSE.txt', 'HYPHENS-LICENSE.txt')]
+LICENCES = [('doc/bloodborn/LICENSE', 'LICENSE'), ('doc/bloodborn/UNICODE-LICENSE.txt', 'UNICODE-LICENSE.txt'), ('doc/bloodborn/HYPHENS-LICENSE.txt', 'HYPHENS-LICENSE.txt')]
 
 
 def runtime():
@@ -263,9 +263,9 @@ def drawn(hemo, size, margin=0):
 
 
 def mac_app(folder, hemo):
-    """Hemoglobin.app, signed for itself: that is enough for whoever gets it with install.sh. For a download with a browser an account of Apple has
+    """Bloodborn.app, signed for itself: that is enough for whoever gets it with install.sh. For a download with a browser an account of Apple has
     to sign it: .github/notarize.sh."""
-    app, icons = folder / 'Hemoglobin.app', folder / 'Hemoglobin.iconset'
+    app, icons = folder / 'Bloodborn.app', folder / 'Bloodborn.iconset'
     for path in app / 'Contents/MacOS', app / 'Contents/Resources', icons:
         path.mkdir(parents=True)
     shutil.copy(hemo, app / 'Contents/MacOS/hemo')
@@ -279,15 +279,15 @@ def mac_app(folder, hemo):
             (icons / f'icon_{size}x{size}.png').write_bytes(picture)
         if size > 128:
             (icons / f'icon_{size // 2}x{size // 2}@2x.png').write_bytes(picture)
-    subprocess.run(['iconutil', '-c', 'icns', icons, '-o', app / 'Contents/Resources/Hemoglobin.icns'], check=True)
+    subprocess.run(['iconutil', '-c', 'icns', icons, '-o', app / 'Contents/Resources/Bloodborn.icns'], check=True)
     version = re.search(r'VERSION: str = "(.+)"', (HERE / 'browser/browser.blood').read_text(encoding='utf-8'))[1]
     kinds = [
         ('Web page', 'Default', ['public.html', 'public.xhtml']), ('PDF document', 'Alternate', ['com.adobe.pdf']),
         ('Picture', 'Alternate', ['public.svg-image', 'public.png', 'public.jpeg', 'com.compuserve.gif', 'org.webmproject.webp', 'public.avif', 'com.microsoft.bmp', 'com.microsoft.ico']),
     ]
     (app / 'Contents/Info.plist').write_bytes(plistlib.dumps({
-        'CFBundleDevelopmentRegion': 'en', 'CFBundleExecutable': 'hemo', 'CFBundleIconFile': 'Hemoglobin', 'CFBundleIdentifier': 'io.hemoglobin.hemo',
-        'CFBundleInfoDictionaryVersion': '6.0', 'CFBundleName': 'Hemoglobin', 'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': version, 'CFBundleVersion': version,
+        'CFBundleDevelopmentRegion': 'en', 'CFBundleExecutable': 'hemo', 'CFBundleIconFile': 'Bloodborn', 'CFBundleIdentifier': 'io.github.mazeen1998.bloodborn',
+        'CFBundleInfoDictionaryVersion': '6.0', 'CFBundleName': 'Bloodborn', 'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': version, 'CFBundleVersion': version,
         'LSMinimumSystemVersion': platform.mac_ver()[0].split('.')[0] + '.0', 'NSHighResolutionCapable': True, 'NSRequiresAquaSystemAppearance': False,
         'NSLocalNetworkUsageDescription': 'Without it no website on your own network opens, such as that of your router.',
         'NSDownloadsFolderUsageDescription': 'Files that you download are kept there.',
@@ -329,7 +329,7 @@ def dress(hemo, draws):
     entries = b''.join(struct.pack('<BBBBHHIH', size % 256, size % 256, 0, 0, 1, 32, len(png), i + 1) for i, (size, png) in enumerate(zip(sizes, pictures)))
     a, b, c = map(int, version.split('.'))
     fixed = struct.pack('<13I', 0xFEEF04BD, 0x10000, a << 16 | b, c << 16, a << 16 | b, c << 16, 0x3F, 0, 0x40004, 1, 0, 0, 0)
-    words = {'FileDescription': 'Hemoglobin', 'ProductName': 'Hemoglobin', 'FileVersion': version, 'ProductVersion': version, 'OriginalFilename': 'hemo.exe'}
+    words = {'FileDescription': 'Bloodborn', 'ProductName': 'Bloodborn', 'FileVersion': version, 'ProductVersion': version, 'OriginalFilename': 'hemo.exe'}
     said = [box(name, (text + '\0').encode('utf-16le'), is_text=True) for name, text in words.items()]
     everything = box('VS_VERSION_INFO', fixed, [box('StringFileInfo', inner=[box('040904B0', inner=said, is_text=True)], is_text=True), box('VarFileInfo', inner=[box('Translation', struct.pack('<HH', english, 1200))], is_text=True)])
     # Whoever starts this file from a folder got a terminal first, which nobody needs, and on Windows 11 that took longer than all the rest of the start. Since 24H2 a program can say that it wants
@@ -352,22 +352,22 @@ def fill(app, hemo):
         (app / path).parent.mkdir(parents=True, exist_ok=True)
         (app / path).write_bytes(data)
 
-    put('usr/bin/hemo', loosened(hemo.read_bytes()))
-    (app / 'usr/bin/hemo').chmod(0o755)
+    put('usr/bin/bloodborn', loosened(hemo.read_bytes()))
+    (app / 'usr/bin/bloodborn').chmod(0o755)
     for path, name in LICENCES:
         put(SHARE / path, (HERE / name).read_bytes())
     for size in 16, 24, 32, 48, 64, 128, 256, 512:
-        put(SHARE / f'icons/hicolor/{size}x{size}/apps/hemoglobin.png', drawn(hemo, size))
+        put(SHARE / f'icons/hicolor/{size}x{size}/apps/bloodborn.png', drawn(hemo, size))
     for path, name in [
-        ('icons/hicolor/scalable/apps/hemoglobin.svg', 'brand/icon.svg'), ('applications/hemoglobin.desktop', 'packaging/hemoglobin.desktop'),
-        ('metainfo/io.hemoglobin.hemo.metainfo.xml', 'packaging/io.hemoglobin.hemo.metainfo.xml'),
+        ('icons/hicolor/scalable/apps/bloodborn.svg', 'brand/icon.svg'), ('applications/bloodborn.desktop', 'packaging/bloodborn.desktop'),
+        ('metainfo/io.github.mazeen1998.bloodborn.metainfo.xml', 'packaging/io.github.mazeen1998.bloodborn.metainfo.xml'),
     ]:
         put(SHARE / path, (HERE / name).read_bytes())
     # What the runtime starts, and what file managers and launchers look for.
-    (app / 'AppRun').symlink_to('usr/bin/hemo')
-    (app / 'hemoglobin.desktop').symlink_to(SHARE / 'applications/hemoglobin.desktop')
-    (app / 'hemoglobin.png').symlink_to(SHARE / 'icons/hicolor/256x256/apps/hemoglobin.png')
-    (app / '.DirIcon').symlink_to('hemoglobin.png')
+    (app / 'AppRun').symlink_to('usr/bin/bloodborn')
+    (app / 'bloodborn.desktop').symlink_to(SHARE / 'applications/bloodborn.desktop')
+    (app / 'bloodborn.png').symlink_to(SHARE / 'icons/hicolor/256x256/apps/bloodborn.png')
+    (app / '.DirIcon').symlink_to('bloodborn.png')
 
 
 def main():
@@ -381,7 +381,7 @@ def main():
     out = pathlib.Path(asked.folder).resolve()
     out.mkdir(parents=True, exist_ok=True)
     if MAC:
-        archive = out / f'Hemoglobin-macos-{CPU}.zip'
+        archive = out / f'Bloodborn-macos-{CPU}.zip'
         with tempfile.TemporaryDirectory() as folder:
             app = mac_app(pathlib.Path(folder), built(pathlib.Path(folder)))
             subprocess.run(['ditto', '-c', '-k', '--norsrc', '--keepParent', app, archive], check=True)
@@ -389,17 +389,17 @@ def main():
         return
     if WINDOWS:
         cpu = 'aarch64' if asked.arm else 'x86_64'
-        archive = out / f'hemoglobin-windows-{cpu}.zip'
+        archive = out / f'bloodborn-windows-{cpu}.zip'
         with tempfile.TemporaryDirectory() as folder, zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as packed:
             # What is for ARM doesn't run here, so the other one draws its icon.
-            other = zipfile.ZipFile(out / 'hemoglobin-windows-x86_64.zip').extract('hemo.exe', pathlib.Path(folder, 'x86_64')) if asked.arm else None
+            other = zipfile.ZipFile(out / 'bloodborn-windows-x86_64.zip').extract('hemo.exe', pathlib.Path(folder, 'x86_64')) if asked.arm else None
             hemo = built(pathlib.Path(folder), cpu)
             dress(hemo, other or hemo)
             for file in hemo, HERE / 'packaging/remove.ps1', *(HERE / name for _, name in LICENCES):
                 packed.writestr(zipfile.ZipInfo(file.name), file.read_bytes(), zipfile.ZIP_DEFLATED, 9)
         print(f'{archive}: {archive.stat().st_size / 1e6:.1f} MB')
         return
-    archive, image = out / f'hemoglobin-linux-{CPU}.tar.gz', out / f'Hemoglobin-{CPU}.AppImage'
+    archive, image = out / f'bloodborn-linux-{CPU}.tar.gz', out / f'Bloodborn-{CPU}.AppImage'
     head = runtime()
     with tempfile.TemporaryDirectory() as folder:
         folder = pathlib.Path(folder)

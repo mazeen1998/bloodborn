@@ -108,7 +108,7 @@ priv fn Bus.start_client(mut b: Bus, client: str) -> u32 {
         v.text("$GEOCLUE.Client")
         v.text(name)
         v.of(type)
-        if type == "s" { v.text("hemoglobin") } else { v.word(exact) }
+        if type == "s" { v.text("bloodborn") } else { v.word(exact) }
         let _ = b.call(GEOCLUE, client, PROPERTIES, "Set", "ssv", v.bytes)
     }
     b.call(GEOCLUE, client, "$GEOCLUE.Client", "Start", "", [])
@@ -141,7 +141,7 @@ fn said_of_place(x: Letter, call: u32, asked: u32 = 0, request: str = "") -> Opt
     if x.kind != SIGNAL && !is_answer { return .None }
     if x.kind == SIGNAL && x.name == "Response" {
         if x.interface != REQUEST || (request != "" && x.path != request) { return .None }
-        return if word_at(x.body, 0) == 0 { .None } else { .Some(Finding { why: "Your desktop doesn't let Hemoglobin know where this computer is" }) }
+        return if word_at(x.body, 0) == 0 { .None } else { .Some(Finding { why: "Your desktop doesn't let Bloodborn know where this computer is" }) }
     }
     if !is_answer && (x.name != "LocationUpdated" || x.interface != LOCATION || x.path != PORTAL_PATH) { return .None }
     // GeoClue has numbers below any sense for what it doesn't know.

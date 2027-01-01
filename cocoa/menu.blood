@@ -5,18 +5,18 @@ namespace cocoa
 /// has, and otherwise `News.Pick` tells the browser. `menu` begins the next one, `services` is the one that the system fills, `speech` has two in itself, and an entry without a name is a line.
 /// Behind that with `list` stands what the browser says when the menu opens: `on_lists`. One that is called as the one before it does the same by another key, and shows only while that is held.
 priv const ENTRIES: [(str, str, str, u32); 84] = [
-    ("Hemoglobin", "menu", "", 0),
-    ("About Hemoglobin", "about", "", 0),
+    ("Bloodborn", "menu", "", 0),
+    ("About Bloodborn", "about", "", 0),
     ("", "", "", 0),
     ("Settings…", "settings", ",", COMMAND),
     ("", "", "", 0),
     ("Services", "services", "", 0),
     ("", "", "", 0),
-    ("Hide Hemoglobin", "hide:", "h", COMMAND),
+    ("Hide Bloodborn", "hide:", "h", COMMAND),
     ("Hide Others", "hideOtherApplications:", "h", COMMAND | OPTION),
     ("Show All", "unhideAllApplications:", "", 0),
     ("", "", "", 0),
-    ("Quit Hemoglobin", "terminate:", "q", COMMAND),
+    ("Quit Bloodborn", "terminate:", "q", COMMAND),
     ("File", "menu", "", 0),
     ("New Tab", "new tab", "t", COMMAND),
     ("New Window", "new window", "n", COMMAND),
@@ -87,7 +87,7 @@ priv const ENTRIES: [(str, str, str, u32); 84] = [
     ("", "list", "", 0),
     ("Bring All to Front", "arrangeInFront:", "", 0),
     ("Help", "menu", "", 0),
-    ("Hemoglobin Website", "website", "", 0),
+    ("Bloodborn Website", "website", "", 0),
     ("Report a Problem", "report", "", 0),
 ]
 

@@ -1,4 +1,4 @@
-/// `hemo mcp`: the commands as tools of the Model Context Protocol, with one JSON message per line on
+/// `bloodborn mcp`: the commands as tools of the Model Context Protocol, with one JSON message per line on
 /// standard input and output. Few tools and few words: every word of theirs costs the agent room.
 namespace hemo
 
@@ -278,7 +278,7 @@ priv fn take_line(mut inbox: std.bytes.Bytes) -> Option<str> {
     }
 }
 
-priv fn server_info() -> str { "{\"name\":\"hemo\",\"version\":\"$VERSION\"}" }
+priv fn server_info() -> str { "{\"name\":\"bloodborn\",\"version\":\"$VERSION\"}" }
 
 /// An answer with these fields. In the newest revision each one says whether it is all of it, and who gives it.
 priv fn answer(id: str, is_new: bool, fields: str) -> str {
@@ -302,7 +302,7 @@ test "clients that say hello first, and those that say in each message who they 
     // Each answer is JSON, and says what it is and who gives it.
     for (method, has) in [("server/discover", "supportedVersions"), ("tools/list", "tools")] {
         let r = std.json.Value.parse(replied(method, now))?.get("result")?
-        assert r.get("resultType")?.as_str() == .Some("complete") && r.get_view("ttlMs").is_some() && r.get_view("cacheScope").is_some() && r.get("_meta")?.get("${OWN_META}serverInfo")?.get("name")?.as_str() == .Some("hemo") && r.get(has)?.len() > 3
+        assert r.get("resultType")?.as_str() == .Some("complete") && r.get_view("ttlMs").is_some() && r.get_view("cacheScope").is_some() && r.get("_meta")?.get("${OWN_META}serverInfo")?.get("name")?.as_str() == .Some("bloodborn") && r.get(has)?.len() > 3
     }
     assert replied("tools/call", "\"name\":\"open\",$now") == "call 7 true" && replied("tools/call", "\"name\":\"open\"") == "call 7 false"
     assert replied("ping", now).contains("-32601")

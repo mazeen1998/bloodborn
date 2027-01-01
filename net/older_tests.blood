@@ -351,7 +351,7 @@ test "what .NET makes for the computer of a developer does as the system lists i
     put_block(mut one, 3, der)
     put_block(mut all, 3, one.view_of())
     let now = std.time.Timestamp { ns: 1_800_000_000_000_000_000 }
-    for (trust, why) in [(Trust.OneOf([der.clone()]), ""), (.OneOf([bytes_of(RSA_LEAF)]), UNKNOWN_ISSUER), (.Proven, "Hemoglobin can't read its certificate")] {
+    for (trust, why) in [(Trust.OneOf([der.clone()]), ""), (.OneOf([bytes_of(RSA_LEAF)]), UNKNOWN_ISSUER), (.Proven, "Bloodborn can't read its certificate")] {
         let r = try read_certificates(mut Cut { bytes: all.view_of().to_vec() }, false, tls.TrustStore.new(), .Dns { name: "localhost" }, now, trust)
         assert (match r { .Ok((_, key)) => if key is .Rsa { .. } { "" } else { "another key" }, .Err(x) => if x.why is .Failed(why) { why.clone() } else { "aborted" } }) == why
     }

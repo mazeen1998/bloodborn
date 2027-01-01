@@ -1,0 +1,22 @@
+namespace hemo
+
+test "a new profile has our plugin once, and not again after it was removed" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        with_lab(true) { mut b =>
+            assert b.plugins.is_empty()
+            b.add_own_plugins()
+            assert b.plugins.len() == 1 && b.plugins[0].name == "Cookie closer" && !b.plugins[0].off && b.plugins[0].on_here("https://a.example/")
+            b.add_own_plugins()
+            assert b.plugins.len() == 1 && b.remove_plugin(0)
+            b.add_own_plugins()
+            b.read_plugins()
+            assert b.plugins.is_empty()
+        }
+    } }
+}
+
+test "our plugin is the one in its folder" {
+    provide { std.sys.Host } {
+        assert std.sys.Fs.read_text("plugin/cookie-closer/plugin.json")? == COOKIE_CLOSER.0 && std.sys.Fs.read_text("plugin/cookie-closer/main.js")? == COOKIE_CLOSER.1
+    }
+}

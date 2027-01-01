@@ -3,7 +3,7 @@
 ///
 /// The browser's loop owns one `Net`, and one more thread hands the work out to others:
 ///
-///     let net = Net.new(poller.waker(NETWORK)?, "Hemoglobin/0.1", ["en-US", "en"])
+///     let net = Net.new(poller.waker(NETWORK)?, "Bloodborn/0.1", ["en-US", "en"])
 ///     scope {
 ///         let hands: std.tasks.Task<(), std.tasks.NoError> = fork { net.run() }
 ///         net.navigate(7, .None, trip)                  // the document comes as request 0 of page 7

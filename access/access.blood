@@ -289,7 +289,7 @@ priv fn Access.hear_bus(mut a: Access, mut b: hemo.Browser) needs { hemo.Machine
         g.group()
         a.desktop = (g.text(), g.text())
         a.is_known = true
-        a.tell(.Window, "Window", "Create", "", 0, 0, .Text("Hemoglobin"))
+        a.tell(.Window, "Window", "Create", "", 0, 0, .Text("Bloodborn"))
     }
 }
 

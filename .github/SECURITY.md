@@ -1,24 +1,9 @@
 # Security
 
-Hemoglobin is young, and nobody has audited its security. Reports are very welcome.
+Bloodborn is an early version, and nobody has audited its security.
 
-**[Report a problem privately](https://github.com/G-man3207/Hemoglobin/security/advisories/new).** Please don't write about it in an issue or a pull request, and keep it to yourself until there is a fix.
+**[Report a problem privately](https://github.com/mazeen1998/bloodborn/security/advisories/new).** Please don't write about it in an issue. Say which version you have, what an attacker gets out of it, and how to try it.
 
-Say which version you have, what an attacker gets out of it, and give us something to try: a page, a file or a server that shows it, as small as you can make it. Findings of a scanner or an agent that nobody tried are closed.
+Nearly all of the code is that of [Bloodborn](https://github.com/mazeen1998/bloodborn). If the problem is there, too, please [tell them](https://github.com/mazeen1998/bloodborn/security/advisories/new) as well: that is where it gets fixed for everybody.
 
-## What counts
-
-Whatever a website must not be able to do, such as:
-
-- run code, read files or open connections outside the sealed process of its page,
-- make the browser process believe something false: a page can only say what is in `engine/page/protocol.blood`,
-- read cookies, storage or answers of another site,
-- pass for another site, or get past the check of certificates,
-- reach the command line, MCP or the driver,
-- show or give an agent in somebody's window more than the one tab at the one website that they allowed.
-
-A page that only crashes or hangs its own process is an ordinary bug, for an [issue](https://github.com/G-man3207/Hemoglobin/issues/new/choose).
-
-## What to expect
-
-One person answers, so give it some days. Fixes go into `main` and the next release, not into older ones. There is no bounty.
+One person answers, so give it some days. There is no bounty.

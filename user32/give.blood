@@ -3,7 +3,7 @@
 namespace user32
 
 /// A tab, which only windows of the same browser take: the number of its process.
-const TAB: str = "Hemoglobin Tab"
+const TAB: str = "Bloodborn Tab"
 
 /// What becomes of it: `DROPEFFECT`.
 priv const COPY: u64 = 1

@@ -25,6 +25,6 @@ The maintainer hides or deletes what breaks these rules, and locks conversations
 
 ## Tell us
 
-Write through the [form for private reports](https://github.com/G-man3207/Hemoglobin/security/advisories/new) and say that it is about conduct. Only you and the maintainer can read it, and nobody learns from us who reported something.
+Write through the [form for private reports](https://github.com/mazeen1998/bloodborn/security/advisories/new) and say that it is about conduct. Only you and the maintainer can read it, and nobody learns from us who reported something.
 
 What breaks GitHub's own rules, or is about the maintainer, you can [report to GitHub](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam).

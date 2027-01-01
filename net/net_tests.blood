@@ -12,7 +12,7 @@ test "a page and what it loads" {
             assert field(sent, "accept").starts_with("text/html") && field(sent, "accept-encoding") == "gzip, deflate, br, zstd"
             assert field(sent, "sec-fetch-mode") == "navigate" && field(sent, "sec-fetch-dest") == "document" && field(sent, "sec-fetch-site") == "none"
             assert field(sent, "sec-fetch-user") == "?1" && field(sent, "origin") == "" && field(sent, "referer") == ""
-            assert field(sent, "sec-ch-ua").contains("\"Hemoglobin\"") && field(sent, "sec-ch-ua-mobile") == "?0" && field(sent, "sec-ch-ua-platform") != ""
+            assert field(sent, "sec-ch-ua").contains("\"Bloodborn\"") && field(sent, "sec-ch-ua-mobile") == "?0" && field(sent, "sec-ch-ua-platform") != ""
 
             let r = request(5, "$site${say([("body", "{}")])}")
             r.headers = [("X-Mine", "a"), ("Cookie", "evil=1"), ("Host", "evil"), ("Sec-Fetch-Site", "none"), ("Sec-CH-UA", "fake"), ("Bad\nName", "x"), ("X-Bad", "a\r\nb: c"), ("Accept", "application/json")]
@@ -34,16 +34,16 @@ priv fn hinted(agent: str) -> str { std.text.join(["${x.0}: ${x.1}" for x in hin
 
 test "servers hear the brands that scripts hear, from the same User-Agent, and nobody hears more" {
     let system = if std.os.windows() { "Windows" } else if std.os.macos() { "macOS" } else { "Linux" }
-    assert hinted("Mozilla/5.0 (X11; Linux x86_64; Hemoglobin/0.7.3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36") == "Sec-CH-UA: \"Hemoglobin\";v=\"0\", \"Chromium\";v=\"159\", \"Not/A)Brand\";v=\"8\"\nSec-CH-UA-Mobile: ?0\nSec-CH-UA-Platform: \"$system\""
+    assert hinted("Mozilla/5.0 (X11; Linux x86_64; Bloodborn/0.7.3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36") == "Sec-CH-UA: \"Bloodborn\";v=\"0\", \"Chromium\";v=\"159\", \"Not/A)Brand\";v=\"8\"\nSec-CH-UA-Mobile: ?0\nSec-CH-UA-Platform: \"$system\""
     // Where we go by our own name alone, that is so here, too.
-    assert hinted("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Hemoglobin/0.7.3 Safari/537.36").starts_with("Sec-CH-UA: \"Hemoglobin\";v=\"0\", \"Not/A)Brand\";v=\"8\"\n")
+    assert hinted("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Bloodborn/0.7.3 Safari/537.36").starts_with("Sec-CH-UA: \"Bloodborn\";v=\"0\", \"Not/A)Brand\";v=\"8\"\n")
     // What a test sets.
     assert hinted("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Mobile Safari/537.36").starts_with("Sec-CH-UA: \"Chromium\";v=\"116\", \"Not/A)Brand\";v=\"8\"\nSec-CH-UA-Mobile: ?1\n")
     assert hinted("Tester/1.0") == "" && hinted("Chrome/") == "Sec-CH-UA: \"Chromium\";v=\"\", \"Not/A)Brand\";v=\"8\"\nSec-CH-UA-Mobile: ?0\nSec-CH-UA-Platform: \"$system\""
     // Only where nobody on the way can read along or change it.
     let from = Document.of(at("https://website.example/"), .Public)
     for (address, comes) in [("https://a.example/", true), ("http://a.example/", false), ("http://localhost:8000/", true)] {
-        let sent = match try Quest.of(request(1, address), from) { .Ok(q) => q.all_headers("Hemoglobin/1 Chrome/159", "en", ""), .Err(_) => [] }
+        let sent = match try Quest.of(request(1, address), from) { .Ok(q) => q.all_headers("Bloodborn/1 Chrome/159", "en", ""), .Err(_) => [] }
         assert !sent.is_empty() && sent.any({ x => x.0 == "Sec-CH-UA" }) == comes
     }
 }

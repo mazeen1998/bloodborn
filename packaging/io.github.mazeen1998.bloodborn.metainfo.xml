@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.mazeen1998.bloodborn</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only AND Unicode-3.0</project_license>
+  <name>Bloodborn</name>
+  <summary>A web browser written from scratch</summary>
+  <developer id="io.github.mazeen1998">
+    <name>Bloodborn</name>
+  </developer>
+  <description>
+    <p>Nothing in Bloodborn comes from another browser. The HTML and CSS engines, JavaScript, WebAssembly, fonts, painting, video and the network are its own, written in Blood.</p>
+    <p>People get a small, quiet window, and can let an agent into the tab that they have open. Agents and test suites get every page as short text, and act on it from the command line, over MCP or over WebDriver.</p>
+    <p>It is young: many sites work, some don't, and nobody has audited its security. Don't do your banking in it yet.</p>
+  </description>
+  <launchable type="desktop-id">bloodborn.desktop</launchable>
+  <icon type="stock">bloodborn</icon>
+  <url type="homepage">https://github.com/mazeen1998/bloodborn</url>
+  <url type="vcs-browser">https://github.com/mazeen1998/bloodborn</url>
+  <url type="bugtracker">https://github.com/mazeen1998/bloodborn/issues</url>
+  <categories>
+    <category>Network</category>
+    <category>WebBrowser</category>
+  </categories>
+  <releases>
+    <release version="0.1.0" date="2027-01-01"/>
+  </releases>
+  <branding>
+    <color type="primary" scheme_preference="light">#f4f1ee</color>
+    <color type="primary" scheme_preference="dark">#0e0e0e</color>
+  </branding>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>bloodborn</binary>
+  </provides>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+</component>

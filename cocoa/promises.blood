@@ -26,7 +26,7 @@ fn take_promises(view: Obj, about: Obj, dropped: bool) -> bool needs { Kit, std.
     // Beside the temporary files of the user is a folder of ours that `RULES` lets us write to. The system clears that by itself.
     let files = sure(get(class(c"NSFileManager"), c"defaultManager"))
     let temporary = words(get(sure(get(files, c"temporaryDirectory")), c"path"))
-    let folder = text("${temporary[..temporary.len().saturating_sub(1)]}C/io.hemoglobin.hemo/dropped/${words(get(sure(get(class(c"NSUUID"), c"UUID")), c"UUIDString"))}")
+    let folder = text("${temporary[..temporary.len().saturating_sub(1)]}C/io.github.mazeen1998.bloodborn/dropped/${words(get(sure(get(class(c"NSUUID"), c"UUID")), c"UUIDString"))}")
     if !Kit.flag_folder(files, Kit.sel(c"createDirectoryAtPath:withIntermediateDirectories:attributes:error:"), folder, true, .None, 0) { return false }
     let (drop, block, is_global) = (Kit.calloc(1, std.mem.size_of<Drop>()), Kit.calloc(1, std.mem.size_of<Block>()), 1u32 << 28)
     std.ffi.MutPtr.from_raw<Block>(block).write(Block { class: Kit.block().raw(), flags: is_global, zero: 0, runs: Kit.on_kept().raw(), about: block + 48, request: drop, whose: 0, nothing: 0, size: 48 })

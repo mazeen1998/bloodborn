@@ -110,7 +110,7 @@ priv fn present_name() -> Option<str> needs { Win32 } {
 /// This program for whom has the windows: the one without a console, if that lies beside, as `install.ps1` leaves it. The task bar goes by it.
 fn program_for_windows() -> str needs { Win32, std.sys.Fs } {
     let own = present_name() ?? return "hemo.exe"
-    let other = "${around(own)}\\Hemoglobin.exe"
+    let other = "${around(own)}\\Bloodborn.exe"
     if std.sys.Fs.exists(other) ?? false { other } else { own }
 }
 

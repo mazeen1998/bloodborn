@@ -1,4 +1,4 @@
-/// `hemo driver`: W3C WebDriver (https://w3c.github.io/webdriver/) and WebDriver BiDi (https://w3c.github.io/webdriver-bidi/),
+/// `bloodborn driver`: W3C WebDriver (https://w3c.github.io/webdriver/) and WebDriver BiDi (https://w3c.github.io/webdriver-bidi/),
 /// for test suites that know browsers only that way. This process talks HTTP and WebSocket (`socket.blood`) with them, on this
 /// computer only. Every session is a browser in a process of its own (`session.blood`), so one that crashes takes no other
 /// along. What a command means is up to that process.
@@ -87,7 +87,7 @@ pub fn serve(program: str, port: u16, launched: Option<bool>) -> u8 needs { hemo
         while !f.is_over || f.callers.any({ c => c.leaves }) { f.turn()? }
     }
     if r is .Err(e) {
-        std.sys.Stdio.eprintln("hemo: Port $port can't be used: ${e.kind.message()}")
+        std.sys.Stdio.eprintln("bloodborn: Port $port can't be used: ${e.kind.message()}")
         return 1
     }
     0
@@ -296,7 +296,7 @@ priv fn Front.end_session(mut f: Front, k: u64, words: str) needs { hemo.Machine
     let lost = s.asked.clone()
     s.process.stop()
     f.is_over = f.launched.is_some() && f.sessions.is_empty()
-    if words != "" { std.sys.Stdio.eprintln("hemo: The browser of session ${s.id} ended: $words") }
+    if words != "" { std.sys.Stdio.eprintln("bloodborn: The browser of session ${s.id} ended: $words") }
     f.leave_sockets(s.id, s.is_open || words != "")
     for id in lost { f.answer(id, 500, error_body("unknown error", "The browser of this session ended: $words", "")) }
 }

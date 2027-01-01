@@ -3,8 +3,8 @@
 namespace user32
 
 /// By this name Windows knows whose they are. The registry says there what it shows for that. `packaging/remove.ps1` takes it away again.
-priv const OUR_NAME: str = "Hemoglobin"
-priv const OUR_KEY: str = "Software\\Classes\\AppUserModelId\\Hemoglobin"
+priv const OUR_NAME: str = "Bloodborn"
+priv const OUR_KEY: str = "Software\\Classes\\AppUserModelId\\Bloodborn"
 priv const TOASTS: str = "Windows.UI.Notifications.ToastNotificationManager"
 /// The class of ours that Windows calls when somebody clicks on one. A window can only come to the front then if Windows called its program: `INotificationActivationCallback`.
 /// https://learn.microsoft.com/windows/win32/api/notificationactivationcallback/
@@ -161,7 +161,7 @@ fn keep(name: str, text: str) -> bool needs { System } {
 /// Our icon as a file beside the program, since Windows doesn't look for this one in there. `tools/pack.py` put it in as a PNG.
 priv fn our_picture() -> str needs { System } {
     let program = program_name()
-    let path = "${program[..program.rfind("\\") ?? 0]}\\Hemoglobin.png"
+    let path = "${program[..program.rfind("\\") ?? 0]}\\Bloodborn.png"
     let (an_icon, the_largest) = (3u64, 8u64)
     let picture = kernel(c"FindResourceW", [0, the_largest, an_icon])
     if picture == 0 { "" } else { write_file(path, kernel(c"LockResource", [kernel(c"LoadResource", [0, picture])]), kernel(c"SizeofResource", [0, picture]) & 0xFFFF_FFFF, false) }
@@ -208,7 +208,7 @@ fn end_notice(head: u64, id: u32) needs { System } {
     let_go([kept, all])
     delete_all(face_of(if id == 0 { "*" } else { "$id" }))
     if id != 0 { return }
-    // Hemoglobin up to 0.7.3 has no such class, and heard of no click as long as this said that there is one.
+    // Bloodborn up to 0.7.3 has no such class, and heard of no click as long as this said that there is one.
     let (user, key, name) = (0xFFFF_FFFF_8000_0001u64, lend_text(OUR_KEY), lend_text(CALLS_IT))
     let _ = advapi(c"RegDeleteKeyValueW", [user, key, name])
     for at in [key, name] { Kit.free(at) }

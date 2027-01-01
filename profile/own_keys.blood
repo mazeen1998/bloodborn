@@ -243,7 +243,7 @@ priv fn Browser.finish_own(mut b: Browser, k: u64, move p: Pocket, is_sure: bool
         if b.profile.folder != "" { let _ = b.put_pocket(p) }
         return b.end_ceremony(k, .Given(proof))
     }
-    let (alg, secret) = new_pair(if n.has_algs { n.algs.clone() } else { [ES256] }) ?? return b.refuse_own(k, "${c.rp} wants a kind of passkey that Hemoglobin can't make.")
+    let (alg, secret) = new_pair(if n.has_algs { n.algs.clone() } else { [ES256] }) ?? return b.refuse_own(k, "${c.rp} wants a kind of passkey that Bloodborn can't make.")
     let x = Passkey { id: std.sys.Random.bytes(32) ?? [], rp: c.rp.clone(), user: n.user.clone(), name: cut(n.name, MOST_NAME), shown: cut(n.shown, MOST_NAME), alg, secret, flags: COPYABLE, used: wall_seconds() }
     // An account has one passkey here.
     p.list.retain({ y => y.rp != x.rp || y.user != x.user })

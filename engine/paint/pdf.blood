@@ -195,7 +195,7 @@ pub fn Canvas.finish_paper(mut c: Canvas, mut fonts: font.Fonts, title: str) -> 
     p.objects[CATALOG - 1] = std.bytes.of_str("<< /Type /Catalog /Pages $PAGES 0 R >>")
     p.objects[PAGES - 1] = std.bytes.of_str("<< /Type /Pages /Kids [$kids] /Count ${p.sheets.len()} >>")
     p.objects[USED - 1] = std.bytes.of_str("<< /Font << $names>> /XObject << ${p.forms}>> /ExtGState << ${p.states}>> /Shading << ${p.shades}>> >>")
-    p.objects[INFO - 1] = std.bytes.of_str("<< /Title ${string_text(title)} /Producer (Hemoglobin) >>")
+    p.objects[INFO - 1] = std.bytes.of_str("<< /Title ${string_text(title)} /Producer (Bloodborn) >>")
     // The signs after the version say that this isn't text.
     let out = std.bytes.of_str("%PDF-1.7\n%")
     out.push_bytes([0xE2, 0xE3, 0xCF, 0xD3, '\n'])

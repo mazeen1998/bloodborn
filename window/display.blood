@@ -278,7 +278,7 @@ priv fn open_x() -> Display needs { std.sys.Env, std.sys.Fs, std.os.Libc, Memory
     let big = extension(d, "BIG-REQUESTS").opcode
     if big != 0 { ask(mut d, .MaxRequest, big, 0, [], []) }
     let xkb = extension(d, "XKEYBOARD").opcode
-    if xkb == 0 { fail NoDisplay { why: "The display $name has no XKEYBOARD extension, which hemo needs." } }
+    if xkb == 0 { fail NoDisplay { why: "The display $name has no XKEYBOARD extension, which bloodborn needs." } }
     // Version 1.0. Without this the server hides which keyboard layout is on.
     request(mut d, xkb, KEYBOARD_USE_EXTENSION, [1], [])
     // Holding a key down then sends presses only, and one release at the end.
@@ -356,7 +356,7 @@ priv fn parse_name(name: str) -> (u64, u64) fails { NoDisplay } {
     }
     let host: view str = name[..colon]
     if !(host.is_empty() || host == "unix") {
-        fail NoDisplay { why: "DISPLAY is \"$name\", but hemo can only use a display on this machine, like \":0\"." }
+        fail NoDisplay { why: "DISPLAY is \"$name\", but bloodborn can only use a display on this machine, like \":0\"." }
     }
     let numbers = name[colon + 1..].clone().split(".")
     try {

@@ -1,4 +1,4 @@
-/// Plugins: folders in ~/.config/hemo/plugins that add commands and page scripts, and decide what pages
+/// Plugins: folders in ~/.config/bloodborn/plugins that add commands and page scripts, and decide what pages
 /// may load. The folder has `plugin.json` with
 ///
 ///     { "pages": ["https://*.example.com/*"], "requests": ["*://ads.example/*"] }

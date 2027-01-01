@@ -1,11 +1,11 @@
-/// The command line for agents and people: `hemo open localhost:3000 then click "text=Sign in"`.
+/// The command line for agents and people: `bloodborn open localhost:3000 then click "text=Sign in"`.
 namespace hemo
 
 /// How the browser is meant to run the steps.
 struct Way {
     /// Nothing unless somebody named one.
     session: str
-    /// What the client of `hemo mcp` calls itself.
+    /// What the client of `bloodborn mcp` calls itself.
     title: str = ""
     /// In this process, leaving nothing running.
     once: bool = false
@@ -30,7 +30,7 @@ struct Way {
 const DEFAULT_VIEW: page.View = page.View { width: 1280.0, height: 800.0, scale: 1.0, dark: false, reduced_motion: false, touch: false }
 
 /// Where the plugins of the user are, as people write it.
-const PLUGINS: str = if std.os.windows() { "%LOCALAPPDATA%\\Hemoglobin\\plugins" } else { "~/.config/hemo/plugins" }
+const PLUGINS: str = if std.os.windows() { "%LOCALAPPDATA%\\Bloodborn\\plugins" } else { "~/.config/bloodborn/plugins" }
 
 /// What one step gave.
 @derive(bind.Pack)
@@ -40,22 +40,22 @@ struct Told {
     failed: bool
 }
 
-priv const ADD_HELP: str = "hemo plugin add ADDRESS             asks in your open window about a plugin (you/name or a URL)"
+priv const ADD_HELP: str = "bloodborn plugin add ADDRESS             asks in your open window about a plugin (you/name or a URL)"
 
 fn help() -> str {
     let out = """
-        hemo, a web browser
+        bloodborn, a web browser
 
-          hemo [ADDRESS]...                  opens a window, or tabs in the one that is there
-          hemo --new-window [ADDRESS]...     opens another one in any case
-          hemo --private [ADDRESS]...        opens one that keeps nothing
+          bloodborn [ADDRESS]...                  opens a window, or tabs in the one that is there
+          bloodborn --new-window [ADDRESS]...     opens another one in any case
+          bloodborn --private [ADDRESS]...        opens one that keeps nothing
           $ADD_HELP
-          hemo COMMAND [then COMMAND]...     uses a page without a window, for agents and scripts
-          hemo mcp                           the same as MCP tools on stdin and stdout
-          hemo driver [PORT]                 WebDriver for test suites, on this computer's port 4444
+          bloodborn COMMAND [then COMMAND]...     uses a page without a window, for agents and scripts
+          bloodborn mcp                           the same as MCP tools on stdin and stdout
+          bloodborn driver [PORT]                 WebDriver for test suites, on this computer's port 4444
 
         The first command starts a browser in the background. It ends when you close its last tab,
-        run "hemo quit" or leave it idle for 30 minutes.
+        run "bloodborn quit" or leave it idle for 30 minutes.
 
           --session NAME   another browser of its own (or $$HEMO_SESSION). With a window, commands work in it
           --window         commands go to the tab in front of you in your window, once you allow it there
@@ -85,7 +85,7 @@ fn help() -> str {
     out
 }
 
-/// `hemo help`, or `hemo help click fill`, and whether there are such commands.
+/// `bloodborn help`, or `bloodborn help click fill`, and whether there are such commands.
 fn help_about(names: [str]) -> (str, bool) {
     if names.is_empty() { return (help(), true) }
     if names == ["plugin"] || names == ["plugin", "add"] { return ("$ADD_HELP\n", true) }
@@ -158,7 +158,7 @@ fn command_line(args: [str]) -> u8 needs { ui.Desk, std.sys.Unix, std.sys.Stdio,
                     }
                     continue
                 }
-                _ => if a.starts_with("--") { return complain("There is no option $a. \"hemo help\" lists them.") }
+                _ => if a.starts_with("--") { return complain("There is no option $a. \"bloodborn help\" lists them.") }
             }
         }
         words.push(a)
@@ -173,7 +173,7 @@ fn command_line(args: [str]) -> u8 needs { ui.Desk, std.sys.Unix, std.sys.Stdio,
         // Other drivers want `--port=4444`.
         let said = std.text.join(words[1..].to_vec(), " ").replace("--port", "").replace("=", "").trim()
         let port = if said == "" { driver.PORT.to_u64() } else { std.num.parse_u64(said) ?? 0 }
-        return if port == 0 || port > 65535 { complain("A port is a number, such as in \"hemo driver 4444\"") } else { driver.serve(own_program(), port.to_u16(), .None) }
+        return if port == 0 || port > 65535 { complain("A port is a number, such as in \"bloodborn driver 4444\"") } else { driver.serve(own_program(), port.to_u16(), .None) }
     }
     if !words.is_empty() && words[0] == "plugin" {
         let step = way.plugin_step(words) catch { Wrong { why } => return complain(why) }
@@ -218,7 +218,7 @@ fn command_line(args: [str]) -> u8 needs { ui.Desk, std.sys.Unix, std.sys.Stdio,
 /// Only a window can ask. A program that runs this command can answer at the terminal.
 priv fn Way.plugin_step(mut w: Way, words: [str]) -> Step fails { Wrong } {
     if w.once || w.private || w.is_guest || w.behind || w.new_window { fail Wrong { why: "Adding a plugin needs a regular window that is already open" } }
-    if words.len() != 3 || words[1] != "add" || PluginSource.read(words[2]).is_none() { fail Wrong { why: "Behind \"hemo plugin add\" comes you/name or the address of its plugin.json. For a folder use --plugin DIR" } }
+    if words.len() != 3 || words[1] != "add" || PluginSource.read(words[2]).is_none() { fail Wrong { why: "Behind \"bloodborn plugin add\" comes you/name or the address of its plugin.json. For a folder use --plugin DIR" } }
     w.window = true
     Step { name: ADD_PLUGIN, params: words[2].clone() }
 }
@@ -315,17 +315,17 @@ priv fn show_window(mut way: Way, words: [str]) -> u8 needs { ui.Desk, std.sys.U
 /// For so long a start looks for the browser that has its profile.
 priv const PATIENCE: u64 = 10_000_000_000
 
-const BUSY: str = "Hemoglobin is busy, try again in a moment"
+const BUSY: str = "Bloodborn is busy, try again in a moment"
 const SAYS_BUSY: str = "--busy"
 
 /// Nobody hears us, and we can't be the browser of this profile either. On Windows there is often no terminal to say that in, and a window says so.
 priv fn is_busy(profile: str) -> u8 needs { std.sys.ProcSys, std.sys.Env, Sockets, std.os.Libc, std.sys.Stdio, Win32 } {
-    if std.os.target() is .Windows && !has_terminal() { let _ = start_alone(own_program(), ["hemo", SAYS_BUSY]) }
+    if std.os.target() is .Windows && !has_terminal() { let _ = start_alone(own_program(), ["bloodborn", SAYS_BUSY]) }
     complain("$BUSY (another one has the profile \"$profile\")")
 }
 
 priv fn complain(why: str) -> u8 needs { std.sys.Stdio } {
-    std.sys.Stdio.eprintln("hemo: $why")
+    std.sys.Stdio.eprintln("bloodborn: $why")
     2
 }
 
@@ -407,11 +407,11 @@ fn Way.options(w: Way) -> Options needs { std.os.Libc, std.sys.Env } { Options {
 fn own_program() -> str needs { std.os.Libc, std.sys.Env } {
     if std.os.linux() { return "/proc/self/exe" }
     let name = std.text.from_utf8_lossy((std.os.argv0_bytes() ?? std.bytes.Bytes.new()).view_of())
-    if name.ends_with("/running/${std.os.current_pid()}/hemo") { name } else { std.os.self_path() ?? "hemo" }
+    if name.ends_with("/running/${std.os.current_pid()}/bloodborn") { name } else { std.os.self_path() ?? "bloodborn" }
 }
 
 /// This program, to be started beside us, in its own right. On macOS that is the newer one after an update.
-fn first_program() -> str needs { std.os.Libc, std.sys.Env } { if std.os.macos() { std.os.self_path() ?? "hemo" } else { own_program() } }
+fn first_program() -> str needs { std.os.Libc, std.sys.Env } { if std.os.macos() { std.os.self_path() ?? "bloodborn" } else { own_program() } }
 
 /// A browser that stays starts once more on macOS, in the same process: with less memory that it only keeps, and with a copy for its pages.
 fn settle() needs { std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.ProcSys } {
@@ -433,7 +433,7 @@ fn kept_program(file: str, folder: str) -> str needs { std.os.Libc, std.sys.Fs, 
         if process == own || process == 0 || process > std.i32.MAX.to_u64() || std.sys.ProcSys.kill(process.to_i32(), 0) != 0 { std.sys.Fs.remove_tree("$folder/${e.name}") ?? () }
     }
     make_private("$folder/$own")
-    let kept = "$folder/$own/hemo"
+    let kept = "$folder/$own/bloodborn"
     let made = try std.sys.Fs.copy_file(file, kept)
     if made.is_ok() { kept } else { file.clone() }
 }
@@ -455,12 +455,12 @@ test "a browser that stays keeps its file when an update puts another one there"
     provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, std.sys.FsSys } {
         let root = "/tmp/hemo-kept-test-${hex(std.sys.Random.bytes(6) ?? [])}"
         std.sys.Fs.make_dir_all("$root/running/999999999")?
-        std.sys.Fs.write_atomic("$root/hemo", std.bytes.of_str("old"))?
-        let kept = kept_program("$root/hemo", "$root/running")
-        std.sys.Fs.write_atomic("$root/hemo", std.bytes.of_str("new"))?
+        std.sys.Fs.write_atomic("$root/bloodborn", std.bytes.of_str("old"))?
+        let kept = kept_program("$root/bloodborn", "$root/running")
+        std.sys.Fs.write_atomic("$root/bloodborn", std.bytes.of_str("new"))?
         assert std.sys.Fs.read_text(kept)? == "old" && (std.sys.Fs.list("$root/running")?).len() == 1 && page_program(kept) == kept
         // A later process with the same number.
-        assert std.sys.Fs.read_text(kept_program("$root/hemo", "$root/running"))? == "new"
+        assert std.sys.Fs.read_text(kept_program("$root/bloodborn", "$root/running"))? == "new"
         if std.os.macos() { assert page_program(kept_program(first_program(), "$root/running")) == first_program() }
         std.sys.Fs.remove_tree(root)?
     }
@@ -475,7 +475,7 @@ test "help is one text, for all commands or for some" {
 test "plugin add is a question for an open window, not a series of commands" {
     let way = Way { session: "mine", view: DEFAULT_VIEW }
     let words = ["plugin", "add", "you/keys"]
-    assert usage_of(words).contains("you/name") && help().contains("hemo plugin add")
+    assert usage_of(words).contains("you/name") && help().contains("bloodborn plugin add")
     let s = way.plugin_step(words)?
     assert way.session_name() == "window-default" && s.name == "plugin add" && s.params == "you/keys" && spec_of(s.name).is_none()
     way.profile = "work"

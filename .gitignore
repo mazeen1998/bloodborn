@@ -1,4 +1,4 @@
 .blood/
-/hemo
+/bloodborn
 *.o
 __pycache__/

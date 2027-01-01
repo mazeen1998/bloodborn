@@ -2,7 +2,7 @@
 /// in its settings, and macOS asks them itself: `Display.ask_usual`. The profile has the text file `usual`: when its user began, in seconds since 1970, and `asked` once an empty tab has offered it.
 namespace hemo
 
-priv const OUR_ENTRY: str = "hemoglobin.desktop"
+priv const OUR_ENTRY: str = "bloodborn.desktop"
 /// With blanks: https://specifications.freedesktop.org/desktop-entry-spec/latest/exec-variables.html, and what stands for a file there.
 priv const WANT_QUOTES: str = "\"'\\><~|&;$$*?#()`%"
 /// Nobody is asked before they had so long to look around, in seconds.
@@ -29,26 +29,26 @@ priv fn bring_entry() needs { std.sys.Fs, std.sys.Env, std.os.Libc, Paper } {
     if std.bytes.of_str(path).any({ x => x <= 32 || std.bytes.find_byte(WANT_QUOTES, 0, WANT_QUOTES.len(), x) < WANT_QUOTES.len() }) {
         let bin = "${home()}/.local/bin"
         std.sys.Fs.make_dir_all(bin) ?? return
-        std.sys.Fs.symlink(path, "$bin/hemo") ?? return
-        path = "$bin/hemo"
+        std.sys.Fs.symlink(path, "$bin/bloodborn") ?? return
+        path = "$bin/bloodborn"
     }
     // With `TryExec` the entry counts for nothing once the program is gone.
-    let ours = entry.replace("[Desktop Entry]\n", "[Desktop Entry]\nTryExec=$path\n").replace("\nExec=hemo", "\nExec=$path")
-    let (icons, icon) = ("${folders[0]}/../icons/hicolor/scalable/apps", "hemoglobin.svg")
+    let ours = entry.replace("[Desktop Entry]\n", "[Desktop Entry]\nTryExec=$path\n").replace("\nExec=bloodborn", "\nExec=$path")
+    let (icons, icon) = ("${folders[0]}/../icons/hicolor/scalable/apps", "bloodborn.svg")
     for x in [folders[0].clone(), icons.clone()] { std.sys.Fs.make_dir_all(x) ?? return }
     std.sys.Fs.write_atomic("${folders[0]}/$OUR_ENTRY", std.bytes.of_str(ours)) ?? ()
     let _ = try std.sys.Fs.copy_file("$share/icons/hicolor/scalable/apps/$icon", "$icons/$icon")
 }
 
 /// The page in the settings of Windows where the user can do so. `install.ps1` gave us that name there.
-pub fn usual_settings() -> Start { Start { script: "ms-settings:defaultapps?registeredAppUser=Hemoglobin", words: [] } }
+pub fn usual_settings() -> Start { Start { script: "ms-settings:defaultapps?registeredAppUser=Bloodborn", words: [] } }
 
 /// Whether Windows asks us for links, or doesn't know us at all: then there is nothing to offer.
 priv fn opens_links_on_windows() -> bool needs { Win32 } {
     let place = "Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https"
     // Newer ones write only to the first of these what somebody chose.
     let ours = registered(OF_USER, "$place\\UserChoiceLatest\\ProgId", "ProgId") ?? registered(OF_USER, "$place\\UserChoice", "ProgId") ?? ""
-    ours == "HemoglobinPage" || registered(OF_USER, "Software\\RegisteredApplications", "Hemoglobin").is_none()
+    ours == "BloodbornPage" || registered(OF_USER, "Software\\RegisteredApplications", "Bloodborn").is_none()
 }
 
 priv fn Browser.ask_desktop(b: Browser, first: str) needs { Machine } {

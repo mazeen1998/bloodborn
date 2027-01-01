@@ -34,7 +34,7 @@ const FILES: str = "text/uri-list"
 /// The address of a link and in the next line what it says, in UTF-16. Programs of KDE and other browsers take links so.
 const LINK: str = "text/x-moz-url"
 /// A tab that the user carries from one of our windows to another.
-const TAB: str = "application/x-hemoglobin-tab"
+const TAB: str = "application/x-bloodborn-tab"
 /// For programs that write down what was copied. The name comes from KDE, but others know it, too.
 const HINT: str = "x-kde-passwordManagerHint"
 

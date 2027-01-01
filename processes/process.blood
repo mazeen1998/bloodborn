@@ -95,7 +95,7 @@ fn Process.start(program: str, how: str, env: [str], sheet: i32 = -1, trays: i32
             // something each hears its own answers.
             if std.os.target() is .MacOs { if (how == SENSE || how == "--share") && program.contains(".app/Contents/MacOS/") { let _ = Pairs.responsibility_spawnattrs_setdisclaim(mut attrs, 1) } }
         }
-        std.sys.ProcSys.spawn_attrs(mut pid, program, .Some(actions), .Some(attrs), ["hemo", how.clone()], env)?
+        std.sys.ProcSys.spawn_attrs(mut pid, program, .Some(actions), .Some(attrs), ["bloodborn", how.clone()], env)?
     } catch {
         std.os.Errno { code } => code
     }

@@ -330,7 +330,7 @@ class NavigatorUAData {
 }
 const brands = parts => {
   const out = [], add = (brand, version) => $.put(out, out.length, Object.freeze({ brand, version: version.split('.').slice(0, parts).join('.') }))
-  for (const [, name, version] of $.userAgent().matchAll(/(Chrome|Hemoglobin)\/([\d.]+)/g)) add(name === 'Chrome' ? 'Chromium' : name, version)
+  for (const [, name, version] of $.userAgent().matchAll(/(Chrome|Bloodborn)\/([\d.]+)/g)) add(name === 'Chrome' ? 'Chromium' : name, version)
   // The standard wants one that doesn't exist, so that nobody goes by a list of those they know. Some take a browser without it for a robot.
   add('Not/A)Brand', '8.0.0.0')
   return out

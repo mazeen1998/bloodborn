@@ -767,7 +767,7 @@ priv fn mark_foreign(path: str, from: str = "") needs { Paper, std.sys.Clock, st
     if std.os.target() is .Windows { return append("${as_written(path)}:Zone.Identifier", std.bytes.of_str("[ZoneTransfer]\r\nZoneId=3\r\n")) ?? () }
     if !(std.os.target() is .MacOs) { return }
     let now = wall_seconds().to_u32()
-    let said = "0081;${hex([(now >> 24).to_u8(), (now >> 16 & 0xFF).to_u8(), (now >> 8 & 0xFF).to_u8(), (now & 0xFF).to_u8()])};Hemoglobin;"
+    let said = "0081;${hex([(now >> 24).to_u8(), (now >> 16 & 0xFF).to_u8(), (now >> 8 & 0xFF).to_u8(), (now & 0xFF).to_u8()])};Bloodborn;"
     let places = "<plist version=\"1.0\"><array><string>${from.replace("&", "&amp;").replace("<", "&lt;")}</string></array></plist>"
     provide { std.mem.Arena } { if (try std.ffi.CStr.from_str(path)) is .Ok(name) {
         let _ = Paper.setxattr(name, c"com.apple.quarantine", said, 0, 0)

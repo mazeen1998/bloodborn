@@ -347,7 +347,7 @@ fn choose(w: Obj, view: Obj, many: bool, kinds: [str], folder: bool, of_safari: 
     if of_safari {
         let home = get(sure(get(class(c"NSFileManager"), c"defaultManager")), c"homeDirectoryForCurrentUser")
         set(panel, c"setDirectoryURL:", get_one(sure(home), c"URLByAppendingPathComponent:", .Some(text("Library/Safari"))))
-        set(panel, c"setMessage:", .Some(text("Safari keeps your bookmarks in this folder. Press Open to let Hemoglobin read them.")))
+        set(panel, c"setMessage:", .Some(text("Safari keeps your bookmarks in this folder. Press Open to let Bloodborn read them.")))
     }
     let types: Vec<Obj> = []
     for k in kinds { if type_of(k.lower()) is .Some(x) { types.push(x) } }

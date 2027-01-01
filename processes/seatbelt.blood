@@ -94,7 +94,7 @@ fn fasten(most: u64, films: bool = false) needs { Seatbelt, Jail } fails { std.o
     if done != 0 { fail std.os.Errno { code: std.os.EPERM } }
 }
 
-/// Once a signal has ended a process, macOS says over the window that Hemoglobin quit unexpectedly. When a page crashes that is wrong: the browser goes on, and says so
+/// Once a signal has ended a process, macOS says over the window that Bloodborn quit unexpectedly. When a page crashes that is wrong: the browser goes on, and says so
 /// itself. Blood's handler writes where it was and sends itself the signal again, and if it still has that one by then, it just leaves.
 fn crash_quietly() needs { Seatbelt } {
     // `SA_RESETHAND`

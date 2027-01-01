@@ -145,7 +145,7 @@ priv fn Asker.results(mut a: Asker, call: u32) -> Option<Given> needs { std.os.L
 /// By this the desktop knows how the program is called that asks. Older ones say that it has no name.
 fn Bus.introduce(mut b: Bus) {
     let name = Values.new()
-    name.text("hemoglobin")
+    name.text("bloodborn")
     let none = name.begin(8)
     name.end(none, 8)
     let _ = b.call(PORTAL, PORTAL_PATH, "org.freedesktop.host.portal.Registry", "Register", "sa{sv}", name.bytes)

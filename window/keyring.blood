@@ -200,7 +200,7 @@ priv fn Keyring.go_on(mut k: Keyring) -> Option<Vec<u8>> {
     v.group()
     v.text("$SECRET.Item.Label")
     v.of("s")
-    v.text("Hemoglobin: the key for saved passwords")
+    v.text("Bloodborn: the key for saved passwords")
     v.group()
     v.text("$SECRET.Item.Attributes")
     v.of("a{ss}")
@@ -235,7 +235,7 @@ priv fn put_name(mut v: Values) {
     let all = v.begin(8)
     v.group()
     v.text("application")
-    v.text("hemoglobin")
+    v.text("bloodborn")
     v.end(all, 8)
 }
 

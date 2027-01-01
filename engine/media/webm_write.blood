@@ -56,8 +56,8 @@ pub fn webm_head(pictures: Option<(u32, u32)>, channels: Option<u32>, duration: 
     // A unit of time in nanoseconds, the length in such units, and who wrote it.
     put_number(mut info, 0x2AD7B1, 1_000_000)
     if duration > 0.0 { put_number(mut info, 0x4489, duration.to_bits()) }
-    put_text(mut info, 0x4D80, "Hemoglobin")
-    put_text(mut info, 0x5741, "Hemoglobin")
+    put_text(mut info, 0x4D80, "Bloodborn")
+    put_text(mut info, 0x5741, "Bloodborn")
     if pictures is .Some((width, height)) {
         let (track, size) = (Vec.new<u8>(), Vec.new<u8>())
         for (id, x) in [(0xD7u64, WEBM_PICTURES.to_u64()), (0x73C5, WEBM_PICTURES.to_u64()), (0x83, 1)] { put_number(mut track, id, x) }

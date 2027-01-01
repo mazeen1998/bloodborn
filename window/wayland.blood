@@ -461,9 +461,9 @@ priv fn open_way(name: str) -> Display needs { std.sys.Env, std.os.Libc, Memory,
     if d.way.block == std.u64.MAX { fail NoDisplay { why: "There is no memory left." } }
     let _ = get_from(mut d, DISPLAY, 1, .Registry, [])
     d.catch_up()?
-    for (what, _) in GLOBALS[..3] { if global(d, what) == 0 { fail NoDisplay { why: "The display $name has no $what, which hemo needs." } } }
+    for (what, _) in GLOBALS[..3] { if global(d, what) == 0 { fail NoDisplay { why: "The display $name has no $what, which bloodborn needs." } } }
     // Since then the parts that changed are told in device pixels.
-    if version(d, "wl_compositor") < 4 { fail NoDisplay { why: "The display $name is too old for hemo." } }
+    if version(d, "wl_compositor") < 4 { fail NoDisplay { why: "The display $name is too old for bloodborn." } }
     let places = global(d, "zxdg_output_manager_v1")
     for i in 0..d.way.outputs.len() { if d.way.outputs[i].place == 0 { d.way.outputs[i].place = get_from(mut d, places, 1, .Place, [d.way.outputs[i].id]) } }
     sit_down(mut d)
@@ -496,8 +496,8 @@ priv fn open_top(mut d: Display, title: str, width: u32, height: u32, large: boo
     // Our bar has all that the desktop's own would have, and one is enough.
     if x.frame != 0 { say(mut d, x.frame, 1, [if x.has_frame { DESKTOP_DOES } else { WE_DO }]) } // set_mode
     x.exported = get_from(mut d, global(d, "zxdg_exporter_v2"), 1, .Handle, [surface])
-    // Desktops look for the app of a window by the name of its file: `packaging/hemoglobin.desktop`.
-    say_text(mut d, x.top, 3, [], "hemoglobin", [])
+    // Desktops look for the app of a window by the name of its file: `packaging/bloodborn.desktop`.
+    say_text(mut d, x.top, 3, [], "bloodborn", [])
     d.way.tops.push(move x)
     let w = Window { id: surface }
     d.windows.push(Shown { id: surface, width, height, scale: d.scale, rate: d.rate })
@@ -755,7 +755,7 @@ priv fn show_icon(mut d: Display, t: u64, sizes: [u32]) needs { hemo.Paper, std.
     let manager = global(d, "xdg_toplevel_icon_manager_v1")
     let icon = get_from(mut d, manager, 1, .Nothing, [])
     if icon == 0 { return }
-    say_text(mut d, icon, 1, [], "hemoglobin", []) // set_name
+    say_text(mut d, icon, 1, [], "bloodborn", []) // set_name
     let at: u64 = 0
     while at + 2 < sizes.len {
         let (side, from) = (sizes[at], at + 2)

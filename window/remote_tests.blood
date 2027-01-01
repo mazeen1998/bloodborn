@@ -19,7 +19,7 @@ test "the desktop sees what plays, and its keys come back" {
     let song = page.Media { plays: true, title: "Song", artist: "Band", has_next: true }
     r.tell(.Some(song.clone()), "12", NOW)
     let l = read_letter(r.bus.outbox)
-    assert l.name == "RequestName" && text_at(l.body, 0) == "org.mpris.MediaPlayer2.hemoglobin.instance12"
+    assert l.name == "RequestName" && text_at(l.body, 0) == "org.mpris.MediaPlayer2.bloodborn.instance12"
     let (_, kind, all) = asks(mut r, PROPERTIES, "GetAll", [PLAYER])
     // The list goes to the end of the message.
     assert kind == ANSWERED && word_at(all, 0).to_u64() == all.len() - 8 && holds(all, "Playing") && holds(all, "Song") && holds(all, "Band")

@@ -6,7 +6,7 @@ test "the desktop knows which program asks it about a proxy" {
     let all = hears(mut a, mut b)
     assert all.len() == 2 && all[0].name == "Register" && all[1].name == "Lookup" && all[1].serial == call
     let (who, where) = (all[0].given(), all[1].given())
-    assert who.text() == "hemoglobin" && where.text() == "http://site.example/"
+    assert who.text() == "bloodborn" && where.text() == "http://site.example/"
 }
 
 test "a desktop may send a proxy, direct or no usable answer" {

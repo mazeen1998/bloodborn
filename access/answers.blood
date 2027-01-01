@@ -173,7 +173,7 @@ priv fn Access.property(mut a: Access, b: hemo.Browser, x: Thing, interface: str
         "Accessible.ChildCount" => put_number(mut v, a.child(b, x, 0).1.to_i32())
         "Accessible.Locale" => put_text(mut v, a.language(x))
         "Accessible.AccessibleId" => put_text(mut v, if a.item(x) is .Some(i) { trait_of(i, "id") } else { "" })
-        "Application.ToolkitName" => put_text(mut v, "Hemoglobin")
+        "Application.ToolkitName" => put_text(mut v, "Bloodborn")
         "Application.Version" | "Application.ToolkitVersion" => put_text(mut v, hemo.VERSION)
         "Application.AtspiVersion" => put_text(mut v, "2.1")
         "Application.Id" => put_number(mut v, a.number)
@@ -242,7 +242,7 @@ priv fn put_number(mut v: hemo.window.Values, n: i32) {
 
 fn Access.name(a: Access, x: Thing) -> str {
     match x {
-        .App => "Hemoglobin"
+        .App => "Bloodborn"
         .Window => a.sight.title.clone()
         // The bar and the menus are just there.
         .Item(number, page.FIRST_ITEM) if a.is_panel(number) => ""

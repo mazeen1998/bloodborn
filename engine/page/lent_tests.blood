@@ -79,7 +79,7 @@ test "large files go out with a request without passing through the page, and it
     assert shown[0] == "POST 0 n 0-5000000000 0" && shown[1] == "PUT 2 n 5-9, 3 n 1-2 3"
     let form = std.text.from_utf8_lossy(l.waiting[2].body)
     let (at, start) = (l.waiting[2].lent[0].at, "filename=\"y.txt\"\r\nContent-Type: text/plain\r\n\r\n")
-    assert form[..at].ends_with(start) && form[at..].starts_with("\r\n------Hemoglobin") && form.contains("name=\"z\"\r\n\r\n1\r\n") && l.waiting[2].lent[0].to == 5_000_000_000
+    assert form[..at].ends_with(start) && form[at..].starts_with("\r\n------Bloodborn") && form.contains("name=\"z\"\r\n\r\n1\r\n") && l.waiting[2].lent[0].to == 5_000_000_000
     // A form that the user submits.
     let _ = l.eval("const t = new DataTransfer; t.items.add(f); const i = document.createElement('input'); i.type = 'file'; i.name = 'file'; form.append(i); i.files = t.files; form.requestSubmit(); 1")
     l.run(100.0)

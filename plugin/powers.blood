@@ -100,7 +100,7 @@ fn Powers.read(text: str, has_main: bool, has_style: bool) -> Powers fails { NoP
         if !KEYS.any({ k => k == keys[i] }) { fail NoPlugin { why: "Nobody knows the key \"${cut(one_line(keys[i]), 40)}\"" } }
         for j in 0..i { if keys[j] == keys[i] { fail NoPlugin { why: "It says \"${cut(one_line(keys[i]), 40)}\" twice" } } }
     }
-    if !(all.get_view("api") is .Some(v) && v.as_u64() == .Some(1)) { fail NoPlugin { why: "It is for another Hemoglobin: \"api\" isn't 1" } }
+    if !(all.get_view("api") is .Some(v) && v.as_u64() == .Some(1)) { fail NoPlugin { why: "It is for another Bloodborn: \"api\" isn't 1" } }
     let out = Powers { name: said_in(all, "name", 40)?, about: said_in(all, "about", 200)?, panel: said_in(all, "panel", 60)?, has_main, has_style, ..Powers {} }
     if out.name == "" { fail NoPlugin { why: "It has no \"name\"" } }
     out.pages = hosts_in(all, "pages")?
@@ -241,7 +241,7 @@ test "what a plugin may do stands in its plugin.json, in words that people under
         let got = match try Powers.read("{ \"api\": 1, \"name\": \"A\", $keys }", has_main, has_style) { .Ok(p) => std.text.join([x.1.clone() for x in p.sentences()], "\n"), .Err(e) => "! ${e.why}" }
         assert got == want
     }
-    for (text, why) in [("", "Its plugin.json isn't valid JSON"), ("[1]", "It is no JSON object"), ("{}", "It is for another Hemoglobin: \"api\" isn't 1"), ("{ \"api\": 2 }", "It is for another Hemoglobin: \"api\" isn't 1"), ("{ \"api\": 1 }", "It has no \"name\"")] {
+    for (text, why) in [("", "Its plugin.json isn't valid JSON"), ("[1]", "It is no JSON object"), ("{}", "It is for another Bloodborn: \"api\" isn't 1"), ("{ \"api\": 2 }", "It is for another Bloodborn: \"api\" isn't 1"), ("{ \"api\": 1 }", "It has no \"name\"")] {
         assert (try Powers.read(text, true, false)) is .Err(e) && e.why == why
     }
 }

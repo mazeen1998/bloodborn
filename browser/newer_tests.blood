@@ -10,7 +10,7 @@ test "a window hears of a newer version, knows it the next time, and can be told
     provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
         with_lab(true) { mut b =>
             b.options.only_opens = true
-            for (address, version) in [("https://github.com/G-man3207/Hemoglobin/releases/tag/v9.0.1", "9.0.1"), ("https://github.com/G-man3207/Hemoglobin/releases/tag/v$VERSION", ""), ("https://github.com/login", ""), ("https://github.com/x/tag/v9.0.2", "9.0.2")] {
+            for (address, version) in [("https://github.com/mazeen1998/bloodborn/releases/tag/v9.0.1", "9.0.1"), ("https://github.com/mazeen1998/bloodborn/releases/tag/v$VERSION", ""), ("https://github.com/login", ""), ("https://github.com/x/tag/v9.0.2", "9.0.2")] {
                 b.newer.asks = 7
                 b.hear_for(7, .Head(text_head(address, "text/html")))
                 assert b.newer() == version && b.newer.asks == 0
@@ -262,9 +262,9 @@ test "the AppImage helper is left with empty memory" {
 priv fn packed(script: str) -> Vec<u8> {
     let out: Vec<u8> = []
     for (name, text) in [
-        ("bin/", ""), ("bin/hemo.txt", "x"), ("bin/hemo", script.clone()),
-        ("share/doc/hemoglobin/LICENSE", "new"), ("share/doc/hemoglobin/UNICODE-LICENSE.txt", "new"), ("share/doc/hemoglobin/HYPHENS-LICENSE.txt", "new"),
-        ("share/applications/hemoglobin.desktop", "Name=Hemoglobin\nExec=hemo %U\nExec=hemo --private\n"), ("share/icons/hicolor/16x16/apps/hemoglobin.png", "icon"),
+        ("bin/", ""), ("bin/hemo.txt", "x"), ("bin/bloodborn", script.clone()),
+        ("share/doc/bloodborn/LICENSE", "new"), ("share/doc/bloodborn/UNICODE-LICENSE.txt", "new"), ("share/doc/bloodborn/HYPHENS-LICENSE.txt", "new"),
+        ("share/applications/bloodborn.desktop", "Name=Bloodborn\nExec=bloodborn %U\nExec=bloodborn --private\n"), ("share/icons/hicolor/16x16/apps/bloodborn.png", "icon"),
     ] {
         let head = Vec.zeroed_u8(512)
         let size = std.bytes.of_str("0000000${text.len() / 512}${text.len() / 64 % 8}${text.len() / 8 % 8}${text.len() % 8}")
@@ -281,7 +281,7 @@ test "a newer program takes the place of the old one once it has shown that it r
     if std.os.windows() { return }
     provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets } {
         let folder = "/tmp/hemo-newer-${std.sys.Clock.wall().ns}"
-        let path = "$folder/hemo"
+        let path = "$folder/bloodborn"
         std.sys.Fs.create_dir_mode(folder, 0o700) ?? ()
         let script = "#!/bin/sh\n# ${"long ".repeat(110)}\n[ $1 = --version ]\n"
         std.sys.Fs.write_atomic(path, std.bytes.of_str("old")) ?? ()
@@ -292,18 +292,18 @@ test "a newer program takes the place of the old one once it has shown that it r
             assert put_in_place(path, file, is_image) == why && (std.sys.Fs.read_text(path) ?? "") == "old" && (try std.sys.Fs.stat("$path.new")).is_err()
         }
         assert put_in_place(path, packed(script), false) == "" && (std.sys.Fs.read_text(path) ?? "") == script && runs(path)
-        assert put_in_place("$folder/none/hemo", packed(script), false) != ""
+        assert put_in_place("$folder/none/bloodborn", packed(script), false) != ""
         std.sys.Fs.remove_tree(folder) ?? ()
     }
 }
 
-test "the notices beside bin/hemo follow a working update, but only where installed and writable" {
+test "the notices beside bin/bloodborn follow a working update, but only where installed and writable" {
     if !(std.os.target() is .Linux) { return }
     provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets } {
-        let root = "/tmp/hemo share-${std.sys.Clock.wall().ns}"
+        let root = "/tmp/bloodborn share-${std.sys.Clock.wall().ns}"
         std.sys.Fs.create_dir_mode(root, 0o700)?
         defer { std.sys.Fs.remove_tree(root) ?? () }
-        let (path, doc, entry) = ("$root/bin/hemo", "$root/share/doc/hemoglobin", "$root/share/applications/hemoglobin.desktop")
+        let (path, doc, entry) = ("$root/bin/bloodborn", "$root/share/doc/bloodborn", "$root/share/applications/bloodborn.desktop")
         for folder in ["$root/bin", doc.clone(), "$root/share/applications", "$root/share/icons/hicolor/16x16/apps"] { std.sys.Fs.make_dir_all(folder)? }
         let (notice, fixed, link) = ("$doc/HYPHENS-LICENSE.txt", "$doc/LICENSE", "$doc/UNICODE-LICENSE.txt")
         for file in [path.clone(), notice.clone(), fixed.clone()] { std.sys.Fs.write_atomic(file, "old")? }
@@ -315,8 +315,8 @@ test "the notices beside bin/hemo follow a working update, but only where instal
         assert put_in_place(path, packed("#!/bin/sh\nexit 1\n"), false) != "" && std.sys.Fs.read_text(notice)? == "old"
         assert put_in_place(path, packed("#!/bin/sh\nexit 0\n"), false) == "" && std.sys.Fs.read_text(notice)? == "new"
         assert std.sys.Fs.read_text(fixed)? == "old" && std.sys.Fs.lstat(link)?.kind is .Symlink
-        assert !std.sys.Fs.exists("$root/share/icons/hicolor/16x16/apps/hemoglobin.png")?
-        assert std.sys.Fs.read_text(entry)? == "Name=Hemoglobin\nExec=\"$path\" %U\nExec=\"$path\" --private\n"
+        assert !std.sys.Fs.exists("$root/share/icons/hicolor/16x16/apps/bloodborn.png")?
+        assert std.sys.Fs.read_text(entry)? == "Name=Bloodborn\nExec=\"$path\" %U\nExec=\"$path\" --private\n"
     }
 }
 
@@ -346,7 +346,7 @@ test "a newer program comes beside the old one on Windows, which may still run" 
             std.sys.Fs.write("$folder\\$name\\new.txt", std.bytes.of_str("new"))?
             assert ends_well("$system\\tar.exe", ["tar", "-a", "-cf", "$folder\\$name.zip", "-C", "$folder\\$name", "hemo.exe", "remove.ps1", "new.txt"])
         }
-        let (at, names) = ("$folder\\at", ["hemo.exe", "Hemoglobin.exe", "remove.ps1"])
+        let (at, names) = ("$folder\\at", ["hemo.exe", "Bloodborn.exe", "remove.ps1"])
         std.sys.Fs.make_dir_all(at)?
         for name in names { std.sys.Fs.write("$at\\$name", std.bytes.of_str("old"))? }
         std.sys.Fs.write("$at\\mine.old", std.bytes.of_str("keep"))?
@@ -355,13 +355,13 @@ test "a newer program comes beside the old one on Windows, which may still run" 
             assert put_beside(at, file) == why && names.all({ x => (std.sys.Fs.read_text("$at\\$x") ?? "") == "old" }) && !(std.sys.Fs.exists("$at\\new.txt") ?? true)
         }
         // Nobody can move a file that somebody has open like this, and then all stays as it was, with what was new gone.
-        let held = Win32.CreateFileW(std.sys.utf8_to_utf16_nul("$at\\Hemoglobin.exe"), 0x8000_0000, 1, .None, 3, 0, 0)
+        let held = Win32.CreateFileW(std.sys.utf8_to_utf16_nul("$at\\Bloodborn.exe"), 0x8000_0000, 1, .None, 3, 0, 0)
         assert put_beside(at, good) != "" && names.all({ x => (std.sys.Fs.read_text("$at\\$x") ?? "") == "old" }) && !(std.sys.Fs.exists("$at\\new.txt") ?? true) && (std.sys.Fs.read_text("$at\\mine.old") ?? "") == "keep" && std.sys.Fs.list(at)?.len() == 4
         let _ = Win32.CloseHandle(held)
-        assert put_beside(at, good) == "" && runs("$at\\hemo.exe") && runs("$at\\Hemoglobin.exe") && (std.sys.Fs.read_text("$at\\remove.ps1") ?? "") == "new"
+        assert put_beside(at, good) == "" && runs("$at\\hemo.exe") && runs("$at\\Bloodborn.exe") && (std.sys.Fs.read_text("$at\\remove.ps1") ?? "") == "new"
         assert (std.sys.Fs.read_text("$at\\new.txt") ?? "") == "new" && (std.sys.Fs.read_text("$at\\mine.old") ?? "") == "keep"
         // One is for terminals and the other one isn't. Nothing old stays.
-        let (a, b) = (std.sys.Fs.read("$at\\hemo.exe")?, std.sys.Fs.read("$at\\Hemoglobin.exe")?)
+        let (a, b) = (std.sys.Fs.read("$at\\hemo.exe")?, std.sys.Fs.read("$at\\Bloodborn.exe")?)
         assert a.len() == b.len() && [i for i in 0..a.len() if a[i] != b[i]].len() == 1 && std.sys.Fs.list(at)?.len() == 5
         // Two updates in a row leave only what they brought, also with an old one of a browser that has ended.
         let twice = "$folder\\twice"
@@ -378,9 +378,9 @@ test "a newer app takes the place of the old one on a Mac" {
     provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets } {
         let folder = "/tmp/hemo-app-${std.sys.Clock.wall().ns}"
         // The old one, and one that runs and one that doesn't.
-        let make = r##"at=Hemoglobin.app/Contents/MacOS; mkdir -p $1/$at $1/0/$at $1/1/$at && cd $1 && echo old > $at/hemo && for x in 0 1; do printf '#!/bin/sh\nexit %s\n' $x > $x/$at/hemo; chmod +x $x/$at/hemo; ditto -c -k --keepParent $x/Hemoglobin.app $x.zip || exit 1; done"##
+        let make = r##"at=Bloodborn.app/Contents/MacOS; mkdir -p $1/$at $1/0/$at $1/1/$at && cd $1 && echo old > $at/bloodborn && for x in 0 1; do printf '#!/bin/sh\nexit %s\n' $x > $x/$at/bloodborn; chmod +x $x/$at/bloodborn; ditto -c -k --keepParent $x/Bloodborn.app $x.zip || exit 1; done"##
         assert ends_well("/bin/sh", ["sh", "-c", make, "sh", folder.clone()])
-        let (app, good, bad) = ("$folder/Hemoglobin.app", std.sys.Fs.read("$folder/0.zip") ?? [], std.sys.Fs.read("$folder/1.zip") ?? [])
+        let (app, good, bad) = ("$folder/Bloodborn.app", std.sys.Fs.read("$folder/0.zip") ?? [], std.sys.Fs.read("$folder/1.zip") ?? [])
         for (file, why, now) in [(std.bytes.of_str("<html>"), "it is broken", "old\n"), (bad, "it doesn't run on this system", "old\n"), (good.clone(), "", "#!/bin/sh\nexit 0\n")] {
             assert put_app(app, file, "$folder/1") == why && (std.sys.Fs.read_text(program_in(app)) ?? "") == now && (try std.sys.Fs.stat("$app.new")).is_err()
         }
@@ -392,9 +392,9 @@ test "a newer app takes the place of the old one on a Mac" {
 }
 
 priv const UPDATE_FILES: [str; 7] = [
-    "hemoglobin-linux-x86_64.tar.gz", "hemoglobin-linux-aarch64.tar.gz",
-    "Hemoglobin-x86_64.AppImage", "Hemoglobin-aarch64.AppImage",
-    "hemoglobin-windows-x86_64.zip", "hemoglobin-windows-aarch64.zip", "Hemoglobin-macos-arm64.zip",
+    "bloodborn-linux-x86_64.tar.gz", "bloodborn-linux-aarch64.tar.gz",
+    "Bloodborn-x86_64.AppImage", "Bloodborn-aarch64.AppImage",
+    "bloodborn-windows-x86_64.zip", "bloodborn-windows-aarch64.zip", "Bloodborn-macos-arm64.zip",
 ]
 
 priv fn update_seed(name: str) -> [u8; 32] { std.crypto.sha256(std.bytes.of_str("hemo-update-test-$name")) }
@@ -427,7 +427,7 @@ test "signed sums are checked for their key, version, platform and digest" {
     let (seed_a, seed_b, seed_x) = (update_seed("a"), update_seed("b"), update_seed("x"))
     let keys = [std.crypto.ed25519_public(seed_a), std.crypto.ed25519_public(seed_b)]
     let archive = std.bytes.of_str("the program")
-    let name = "hemoglobin-linux-x86_64.tar.gz"
+    let name = "bloodborn-linux-x86_64.tar.gz"
     let good = update_sums("99.0.0", archive)
     let sig = update_sign(good, seed_a)
     let r = checked_sums(std.bytes.of_str(good), sig, "99.0.0", name, keys)
@@ -443,12 +443,12 @@ test "signed sums are checked for their key, version, platform and digest" {
     assert checked_sums(std.bytes.of_str(old), update_sign(old, seed_a), "0.0.1", name, keys) is .Err(why) && why.starts_with("version 0.0.1 is not newer than")
     // The same version only for whoever changes over to the program for ARM.
     let same = update_sums(VERSION, archive)
-    for (file, is) in [(name.clone(), false), ("hemoglobin-windows-x86_64.zip", false), ("hemoglobin-windows-aarch64.zip", !(std.os.host_cpu() is .Aarch64))] {
+    for (file, is) in [(name.clone(), false), ("bloodborn-windows-x86_64.zip", false), ("bloodborn-windows-aarch64.zip", !(std.os.host_cpu() is .Aarch64))] {
         let r = checked_sums(std.bytes.of_str(same), update_sign(same, seed_a), VERSION, file, keys)
         assert (r is .Ok(_)) == is
     }
     // Another platform's file.
-    let other = "# version 99.0.0\n${update_line("Hemoglobin-x86_64.AppImage", archive)}"
+    let other = "# version 99.0.0\n${update_line("Bloodborn-x86_64.AppImage", archive)}"
     assert checked_sums(std.bytes.of_str(other), update_sign(other, seed_a), "99.0.0", name, keys) is .Err(why) && why == "its list of sums has no line for $name"
     // A cut sum line.
     let cut = "# version 99.0.0\n0123  $name\n"
@@ -463,7 +463,7 @@ test "an update changes the program only after both signed files and its own sum
         with_lab(true) { mut b =>
             let folder = "/tmp/hemo-update-${std.sys.Clock.wall().ns}"
             std.sys.Fs.create_dir_mode(folder, 0o700) ?? ()
-            let image = "$folder/Hemoglobin-x86_64.AppImage"
+            let image = "$folder/Bloodborn-x86_64.AppImage"
             std.sys.Fs.write_atomic(image, std.bytes.of_str("old")) ?? ()
             std.sys.Env.TestControl.set("APPIMAGE", image)
             let (seed_a, seed_b) = (update_seed("a"), update_seed("b"))
@@ -490,7 +490,7 @@ test "an update changes the program only after both signed files and its own sum
             // The file of another platform.
             assert b.start_update(keys)
             let name = b.newer.archive.clone()
-            let other = "# version 99.0.0\n${update_line(if name == "hemoglobin-linux-x86_64.tar.gz" { "hemoglobin-linux-aarch64.tar.gz" } else { "hemoglobin-linux-x86_64.tar.gz" }, archive)}"
+            let other = "# version 99.0.0\n${update_line(if name == "bloodborn-linux-x86_64.tar.gz" { "bloodborn-linux-aarch64.tar.gz" } else { "bloodborn-linux-x86_64.tar.gz" }, archive)}"
             update_send(mut b, "https://example/SHA256SUMS", std.bytes.of_str(other))
             update_send(mut b, "https://example/SHA256SUMS.sig", update_sign(other, seed_a))
             assert update_failed(b, "its list of sums has no line for $name") && (std.sys.Fs.read_text(image) ?? "") == "old"

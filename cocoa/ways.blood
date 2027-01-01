@@ -33,7 +33,7 @@ fn watch_ways() needs { Kit, Pointer, std.Unsafe } {
     if system_configuration() == 0 { return }
     let keys = sure(get(class(c"NSMutableArray"), c"array"))
     for what in ["Proxies", "IPv4", "IPv6"] { set(keys, c"addObject:", .Some(text("State:/Network/Global/$what"))) }
-    let store = call(c"SCDynamicStoreCreate", 0, text("Hemoglobin").raw, Kit.on_ways().raw())
+    let store = call(c"SCDynamicStoreCreate", 0, text("Bloodborn").raw, Kit.on_ways().raw())
     let _ = call(c"SCDynamicStoreSetNotificationKeys", store, keys.raw)
     let _ = call(c"SCDynamicStoreSetDispatchQueue", store, Kit.main_queue().raw())
 }

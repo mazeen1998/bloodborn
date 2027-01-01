@@ -1,6 +1,6 @@
-# Hemoglobin
+# Bloodborn
 
-A web browser written from scratch in [Blood](https://blood-lang.org), for Linux, macOS and Windows. The command is `hemo`. It has to be small, secure, easy to build on, and as good for agents that test web apps as for people. Language docs: `blood guide list`, and the `references/` in the `share/skill` folder of the toolchain.
+A web browser written from scratch in [Blood](https://blood-lang.org), for Linux, macOS and Windows. The command is `bloodborn`. It has to be small, secure, easy to build on, and as good for agents that test web apps as for people. Language docs: `blood guide list`, and the `references/` in the `share/skill` folder of the toolchain.
 
 ## Rules
 
@@ -35,12 +35,12 @@ A web browser written from scratch in [Blood](https://blood-lang.org), for Linux
 | `cocoa/` | `cocoa` | The windows on macOS: AppKit, in a process of its own that decides nothing. `window/desk.blood` does |
 | `user32/` | `user32` | The same on Windows: USER32 and its neighbours |
 | `desk/` | `desk` | What the two of them say to each other |
-| `browser/` | `hemo` | Tabs (`tab.blood`), windows, downloads (`downloads.blood`), printing and updates |
-| `processes/` | `hemo` | A page (`child.blood`) talks to the browser (`process.blood`) by `engine/page/protocol.blood`. `hear.blood` checks what it asks for. The locks on the processes are here too |
-| `profile/` | `hemo` | Bookmarks, settings, passwords, passkeys and what websites keep on disk |
-| `system/` | `hemo` | What the operating system does: cameras, screens, devices, fonts, spelling and sign-in |
-| `adblock/` | `hemo` | Leaving out ads and trackers |
-| `agent/`, `plugin/` | `hemo` | Commands, MCP and plugins |
+| `browser/` | `bloodborn` | Tabs (`tab.blood`), windows, downloads (`downloads.blood`), printing and updates |
+| `processes/` | `bloodborn` | A page (`child.blood`) talks to the browser (`process.blood`) by `engine/page/protocol.blood`. `hear.blood` checks what it asks for. The locks on the processes are here too |
+| `profile/` | `bloodborn` | Bookmarks, settings, passwords, passkeys and what websites keep on disk |
+| `system/` | `bloodborn` | What the operating system does: cameras, screens, devices, fonts, spelling and sign-in |
+| `adblock/` | `bloodborn` | Leaving out ads and trackers |
+| `agent/`, `plugin/` | `bloodborn` | Commands, MCP and plugins |
 | `driver/` | `hemo.driver` | WebDriver and BiDi |
 | `net/` | `hemo.net` | Requests, sockets, cookies and the cache |
 | `window/` | `hemo.window` | The desktop and its windows |

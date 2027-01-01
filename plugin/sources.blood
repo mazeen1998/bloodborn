@@ -1,4 +1,4 @@
-/// Where a plugin comes from: what somebody wrote behind `hemo plugin add`, or the address of a `plugin.json` that they opened.
+/// Where a plugin comes from: what somebody wrote behind `bloodborn plugin add`, or the address of a `plugin.json` that they opened.
 namespace hemo
 
 struct PluginSource {

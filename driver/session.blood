@@ -1,4 +1,4 @@
-/// `hemo --driver`: one session of WebDriver, and its browser. The commands come from the front (`front.blood`) through
+/// `bloodborn --driver`: one session of WebDriver, and its browser. The commands come from the front (`front.blood`) through
 /// standard input. Each is a job that goes on whenever the browser has news, so nothing here waits. What a command does in a
 /// page is in `engine/web/script/driver.blood`. Messages of WebDriver BiDi: `bidi.blood`.
 namespace hemo.driver
@@ -602,7 +602,7 @@ test "WebDriver reports an insecure certificate only for the website's certifica
     assert navigation_error("Could not connect to a.example: its certificate has expired").code == "insecure certificate"
     assert navigation_error("Could not connect to a.example: the key of its certificate is too short").code == "insecure certificate"
     assert navigation_error("There is no server called certificate.example").code == "unknown error"
-    assert navigation_error("The connection broke: the server needs a client certificate, but Hemoglobin can't send one").code == "unknown error"
+    assert navigation_error("The connection broke: the server needs a client certificate, but Bloodborn can't send one").code == "unknown error"
 }
 
 priv fn Driver.navigate(mut d: Driver, mut b: hemo.Browser, to: url.Url) -> Next needs { hemo.Machine } fails { Failure } {

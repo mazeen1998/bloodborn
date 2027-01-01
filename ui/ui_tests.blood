@@ -897,7 +897,7 @@ test "a plugin whose plugin.json is in front is offered, and comes once somebody
         let (asked, wrong, _) = interface_told(told, [], [], 1000.0, keys, 1, .None, 0, "{SIDE}", 600.0, 1.0, false, html)
         let says = ""
         for x in asked { if x.contains("\"says\"") { says = x.clone() } }
-        let said = if says.contains("You have this plugin.Look for a newer one") { "has" } else if says.contains("This is a plugin for Hemoglobin.What it may do") { "new" } else if says.contains("\"text\":\"\"") { "" } else { says }
+        let said = if says.contains("You have this plugin.Look for a newer one") { "has" } else if says.contains("This is a plugin for Bloodborn.What it may do") { "new" } else if says.contains("\"text\":\"\"") { "" } else { says }
         assert "$wrong$said ${asked.any({ x => x.contains("\"ui.plugin\"") && x.contains("look") })}" == "$shows $looks"
     }
     let plugin = "{\"name\":\"plugin\",\"data\":{\"name\":\"Keys\",\"about\":\"Letters for links\",\"source\":\"github.com/you/keys\",\"commit\":\"3f2a9c1\",\"sum\":\"abc\",\"lines\":12,\"others\":2,\"may\":[[\"pages\",\"Read pages\"],[\"send\",\"Send it to b.example\"],[\"not\",\"It can do no more.\"]],\"had\":null,\"files\":[[\"main.js\",\"one <b>\"]]}}"

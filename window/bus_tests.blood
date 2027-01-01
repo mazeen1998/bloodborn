@@ -203,10 +203,10 @@ priv fn asks_for_unit(within: str) -> Vec<Letter> fails { NotFound } {
 
 test "a unit of our own, so that one page that the kernel ends for lack of memory leaves the others" {
     let desktop = "0::/user.slice/user-1000.slice/user@1000.service/app.slice"
-    let all = asks_for_unit("$desktop/app-gnome-hemoglobin-7.scope\n")?
+    let all = asks_for_unit("$desktop/app-gnome-bloodborn-7.scope\n")?
     assert all.len() == 1 && all[0].name == "StartTransientUnit" && all[0].path == "/org/freedesktop/systemd1"
     let g = all[0].given()
-    assert g.text() == "app-hemoglobin-7.scope" && g.text() == "fail"
+    assert g.text() == "app-bloodborn-7.scope" && g.text() == "fail"
     let end = g.list(8)
     g.group()
     assert g.text() == "OOMPolicy" && g.type() == "s" && g.text() == "continue"

@@ -70,7 +70,7 @@ priv fn try_the_container() -> Vec<str> needs { WinTestSys, Win32, Paper, std.os
     let (input, output) = (WinTestSys.GetStdHandle(0xFFFF_FFF6), WinTestSys.GetStdHandle(0xFFFF_FFF5))
     note(mut said, WinTestSys.ImpersonateNamedPipeClient(input) != 0 || WinTestSys.ImpersonateNamedPipeClient(output) != 0, "acts as the browser")
     note(mut said, start_alone_on_windows("C:\\Windows\\System32\\cmd.exe", ["cmd", "/c", "exit"]).is_some(), "starts a program")
-    note(mut said, start_alone_on_windows(own_program(), ["hemo", "--version"]).is_some(), "starts itself")
+    note(mut said, start_alone_on_windows(own_program(), ["bloodborn", "--version"]).is_some(), "starts itself")
 
     // Its own process: code, libraries, the registry, and windows with their clipboard, which are all in this library.
     let (make, read_write, read_run, all, before) = (0x3000u32, 4u32, 0x20u32, 0x40u32, 0u32)

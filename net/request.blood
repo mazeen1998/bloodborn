@@ -502,7 +502,7 @@ pub fn accepted(p: page.Purpose) -> str {
 /// And some websites turn away whoever says a name that isn't theirs, but have nothing against ours: `Net.ask` finds out which.
 pub fn Net.agent_at(n: Net, origin: str, path: str, user: u32) -> str {
     let checks = origin == "https://accounts.google.com" && !path.starts_with("/gsi/") || origin == "https://challenges.cloudflare.com" || origin.starts_with("https://www.google.") && !path.starts_with("/travel")
-    let at = n.agent.find("; Hemoglobin/") ?? return n.agent.clone()
+    let at = n.agent.find("; Bloodborn/") ?? return n.agent.clone()
     // This one lets everybody wait for ever who is called Chrome or Safari and isn't.
     let is_silent = origin == "https://www.tradera.com"
     if !checks && !is_silent && !std.sync.Shared.with_mutex(n.state, { mut s => s.by_own_name.get_cloned_str("$user $origin") ?? false }) { return n.agent.clone() }
@@ -536,7 +536,7 @@ fn Net.name_ourselves(n: Net, origin: str, works: bool, user: u32) -> bool {
 priv fn hints(agent: str) -> Vec<(str, str)> {
     let bytes: [u8] = agent
     let brands: Vec<(u64, str)> = []
-    for (word, brand) in [("Hemoglobin/", "Hemoglobin"), ("Chrome/", "Chromium")] {
+    for (word, brand) in [("Bloodborn/", "Bloodborn"), ("Chrome/", "Chromium")] {
         let at = agent.find(word) ?? continue
         let (from, to) = (at + word.len(), at + word.len())
         while to < bytes.len() && std.text.is_ascii_digit(bytes[to]) { to += 1 }

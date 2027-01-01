@@ -236,7 +236,7 @@ pub fn Browser.saved_logins(mut b: Browser, words: str) -> Option<Vec<(str, str)
 
 /// Where the key is, as a sentence for people.
 pub fn Browser.key_place(b: Browser) -> str {
-    if b.vault.is_locked { return "${if std.os.macos() { "Your Keychain" } else if std.os.windows() { "The key to them" } else { "Your keyring" }} is closed, so nobody can read your passwords now, nor save one. After a new start of Hemoglobin it asks again." }
+    if b.vault.is_locked { return "${if std.os.macos() { "Your Keychain" } else if std.os.windows() { "The key to them" } else { "Your keyring" }} is closed, so nobody can read your passwords now, nor save one. After a new start of Bloodborn it asks again." }
     if b.vault.key.is_none() || b.vault.from_keyring { return "" }
     "${if std.os.macos() { "Your Keychain doesn't have the key to them" } else if std.os.windows() { "Windows doesn't seal the key to them" } else { "This desktop has no keyring" }}. Whoever can read your files can read these passwords, too."
 }
