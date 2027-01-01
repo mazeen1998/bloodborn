@@ -24,10 +24,10 @@ test "a tab gets a group, others come to its end, and each goes out of it again"
                 assert b.group_tab(ids[3], 1) == 1 && groups_as_text(b, window) == "*one two.a four.a three"
                 // Another group has another colour. One from the middle of the first stands behind that.
                 assert b.group_tab(ids[1]) == 2 && groups_as_text(b, window) == "*one four.a two.b three"
-                assert [g.colour for g in b.groups_of(window)] == ["sky", "moss"] && b.group_tab(ids[2], 7) == 0
+                assert [g.colour.clone() for g in b.groups_of(window)] == ["sky", "moss"] && b.group_tab(ids[2], 7) == 0
                 b.change_group(1, "  My\n work ", "plum")
                 b.change_group(2, "x", "no colour")
-                assert [(g.name, g.colour) for g in b.groups_of(window)] == [("My work", "plum"), ("x", "moss")]
+                assert [(g.name.clone(), g.colour.clone()) for g in b.groups_of(window)] == [("My work", "plum"), ("x", "moss")]
                 let _ = b.group_tab(ids[2], 1)
                 b.ungroup(ids[3])
                 assert groups_as_text(b, window) == "*one three.a four two.b"
@@ -134,7 +134,7 @@ test "groups are there again the next time, and a tab that was closed comes back
             let (text, tabs) = (text_of_groups(b.groups), b.tabs_to_keep())
             assert text == "1 honey shut Two words\n" && [t.group for t in tabs] == [0, 1, 1]
             let read = groups_in("$text\n0 sky open no\nx sky open no\n1 sky open twice\n2 red open no\n3 sea open \n4 sea")
-            assert [(g.id, g.name, g.colour, g.is_shut) for g in read] == [(1u32, "Two words", "honey", true), (3, "", "sea", false)]
+            assert [(g.id, g.name.clone(), g.colour.clone(), g.is_shut) for g in read] == [(1u32, "Two words", "honey", true), (3, "", "sea", false)]
             assert [t.group for t in past_in(pack(PastTabs { format: PAST_FORMAT, list: tabs.clone() })) ?? []] == [0, 1, 1]
             // The last one of a group closes and comes back, and the group has its name.
             b.close_tab(ids[1])
