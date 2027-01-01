@@ -221,6 +221,8 @@ pub fn Browser.tab_with(b: Browser, number: u32) -> u32 { if b.top_of(number) is
 /// Moves a tab into another window, to this place in its strip, and goes there with it.
 pub fn Browser.move_over(mut b: Browser, tab: u32, to: u32, at: u64) needs { Machine } {
     if !b.carry_over(tab, to, at) { return }
+    b.regroup(tab)
+    b.sort_tabs()
     b.select(tab)
     b.fit_all()
     b.news.push(.Tabs)
@@ -243,6 +245,7 @@ fn Browser.carry_over(mut b: Browser, tab: u32, to: u32, at: u64) -> bool needs 
     b.leave_room(tab, 0.0, 0.0)
     b.tabs[t].window = to
     b.tabs[t].beside = 0
+    b.tabs[t].group = 0
     b.tabs[t].row = 0
     b.tabs[t].part = PART
     // One of an agent shows in any space. If it has the sign-ins of another one it still belongs there.

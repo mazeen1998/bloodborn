@@ -183,6 +183,7 @@ pub fn Browser.move_to_space(mut b: Browser, tab: u32, space: u32) needs { Machi
     }
     let t = b.tab(id) ?? return
     b.tabs[t].space = space
+    b.tabs[t].group = 0
     b.tabs[t].home = home.clone()
     if home != "" { b.pin(0, home, root, "", from) }
     b.sort_out()

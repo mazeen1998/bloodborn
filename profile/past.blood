@@ -19,13 +19,23 @@ struct PastTab {
     from: Vec<net.Initiator> = []
     row: u32 = 0
     part: u32 = PART
+    /// `Tab.group`
+    group: u32 = 0
 }
 
 @derive(bind.Pack)
 priv struct PastTabs { format: u32, list: Vec<PastTab> }
 
 /// Another one when that changes. Then `past_in` also has to read what the version before wrote, or whoever updates loses their tabs.
-priv const PAST_FORMAT: u32 = 4
+/// Bloodborn counts from 1001 on, so that Hemoglobin can go on with 5.
+priv const PAST_FORMAT: u32 = 1001
+
+/// As Hemoglobin 0.9.1 wrote it.
+@derive(bind.Pack)
+priv struct FourthTab { visits: Vec<(str, str, f32)>, at: u64, was_open: bool = false, was_shown: bool = false, home: str = "", space: u32 = 0, from: Vec<net.Initiator> = [], row: u32 = 0, part: u32 = PART }
+
+@derive(bind.Pack)
+priv struct FourthTabs { format: u32, list: Vec<FourthTab> }
 
 /// As 0.7.1 wrote it.
 @derive(bind.Pack)
@@ -53,6 +63,7 @@ priv struct FirstTabs { format: u32, list: Vec<FirstTab> }
 
 priv fn past_in(data: [u8]) -> Option<Vec<PastTab>> {
     if (try unpack<PastTabs>(data)) is .Ok(x) && x.format == PAST_FORMAT { return .Some(x.list.clone()) }
+    if (try unpack<FourthTabs>(data)) is .Ok(x) && x.format == 4 { return .Some([PastTab { visits: t.visits.clone(), at: t.at, was_open: t.was_open, was_shown: t.was_shown, home: t.home.clone(), space: t.space, from: t.from.clone(), row: t.row, part: t.part } for t in x.list]) }
     if (try unpack<ThirdTabs>(data)) is .Ok(x) && (x.format == 3 || x.format == 2) { return .Some([PastTab { visits: t.visits.clone(), at: t.at, was_open: t.was_open, was_shown: t.was_shown, home: t.home.clone(), space: t.space, row: t.row, part: t.part } for t in x.list]) }
     if (try unpack<SecondTabs>(data)) is .Ok(x) && x.format == 2 { return .Some([PastTab { visits: t.visits.clone(), at: t.at, was_open: t.was_open, was_shown: t.was_shown, home: t.home.clone(), space: t.space } for t in x.list]) }
     if (try unpack<FirstTabs>(data)) is .Ok(x) && x.format == 1 { return .Some([PastTab { visits: t.visits.clone(), at: t.at, was_open: t.was_open, was_shown: t.was_shown } for t in x.list]) }
@@ -67,7 +78,7 @@ fn Tab.saved_space(t: Tab) -> u32 { if t.space != EVERYWHERE { t.space } else if
 fn Tab.past(t: Tab, to: Option<u64> = .None) -> Option<PastTab> {
     if t.print.is_some() || to is .Some(i) && i >= t.visits.len() { return .None }
     let at = to ?? t.at
-    let out = PastTab { visits: [], at: 0, home: t.home.clone(), space: t.saved_space(), row: t.row, part: t.part }
+    let out = PastTab { visits: [], at: 0, home: t.home.clone(), space: t.saved_space(), row: t.row, part: t.part, group: t.group }
     for i in 0..t.visits.len() {
         let v = t.visits[i]
         if v.source.is_none() && v.step.is_none() && (v.url.starts_with("http") || v.url.starts_with("file:")) {
@@ -100,6 +111,7 @@ fn Browser.note_past(mut b: Browser, t: u64) needs { std.sys.Clock } {
 fn Browser.save_tabs(mut b: Browser) needs { Machine } {
     if !b.options.window || b.is_driven || b.profile.folder == "" { return }
     b.keep("${b.profile.folder}/tabs", pack(PastTabs { format: PAST_FORMAT, list: b.tabs_to_keep() }))
+    b.save_groups()
 }
 
 /// The closed ones, and behind them those that are there.
@@ -143,7 +155,7 @@ pub fn Browser.reopen(mut b: Browser) needs { Machine } {
         let id = b.open_past(p, true)
         // Beside another one it is where it was already.
         if b.tab(id) is .Some(t) && b.row_with(t).len() > 1 { return }
-        return b.move_tab(id, at)
+        return b.put_back(id, at)
     }
 }
 
@@ -166,7 +178,7 @@ pub fn Browser.reopen_at(mut b: Browser, address: str) needs { Machine } {
     while k > 0 {
         k -= 1
         if !(b.closed[k].0.visits.get_view(b.closed[k].0.at) is .Some(v) && v.0 == address) { continue }
-        if move b.closed.try_remove(k) is .Some((p, at)) { let id = b.open_past(p, true); b.move_tab(id, at) }
+        if move b.closed.try_remove(k) is .Some((p, at)) { let id = b.open_past(p, true); b.put_back(id, at) }
         return
     }
 }
@@ -248,6 +260,9 @@ fn Browser.open_past(mut b: Browser, p: PastTab, select: bool, from: u32 = 0, wi
         b.tabs[t].icon_kind = "image/png"
     }
     b.tabs[t].is_asleep = true
+    // In its group, unless that is in another window or space by now.
+    let (in_window, in_space) = (b.tabs[t].window, b.tabs[t].space)
+    if p.group != 0 && b.groups.any({ g => g.id == p.group }) && !b.tabs.any({ x => x.group == p.group && (x.window != in_window || x.space != in_space) }) { b.tabs[t].group = p.group }
     if p.home != "" {
         b.tabs[t].home = p.home.clone()
         // It is a favourite, or it has lost its place meanwhile, or there is another one for that.

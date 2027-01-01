@@ -138,6 +138,13 @@ svg { display: block; flex: none; fill: none; stroke: currentColor; stroke-width
     border-radius: var(--corner) var(--corner) 0 0; color: var(--soft); container-type: inline-size; }
 .tab:not([aria-selected=true]) + .tab:not([aria-selected=true])::before { content: ''; position: absolute; left: -2px; top: 8px; width: 1px; height: 15px;
     background: var(--press); }
+/* The name of a group of tabs stands before the first of them, and its colour below all of them. Folded away it says how many there are. */
+.bunch { flex: none; display: flex; align-items: center; gap: 4px; max-width: 150px; height: 23px; margin: 4px 2px 0; padding: 0 8px 0 4px; border-radius: 12px; color: var(--ink); background: color-mix(in srgb, var(--dot) 22%, var(--strip)); }
+.bunch span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bunch em { font-style: normal; color: var(--soft); }
+.bunch.bare { padding: 0 4px; }
+.bunch:hover, .bunch.held { background: color-mix(in srgb, var(--dot) 36%, var(--strip)); }
+:where(#tabs) > .in { box-shadow: inset 0 -2px var(--dot); }
 /* Something goes to its place from where it was, or was not there before. */
 /* Handed down to all that is in a row, it would cost more than the way itself. */
 @property --from { syntax: '*'; inherits: false; }
@@ -382,6 +389,10 @@ html:not(.side) :is(#sheet, #panes, #bar > #slot, #faves, #here, #lists, #agents
 .side #tabs .part:not(.last) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .side #tabs .part:not(.first) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .side #tabs .part:not(.first, [aria-selected=true])::before { display: block; content: ''; position: absolute; left: 0; top: 8px; width: 1px; height: 16px; background: var(--soft); opacity: 0.3; }
+.side .bunch { width: 100%; max-width: none; height: 28px; margin: 0; padding: 0 8px 0 4px; border-radius: var(--corner); }
+.side .bunch span { flex: 1; }
+.side :where(#tabs) > .in { box-shadow: none; }
+.side .in:not(.part:not(.first)) { padding-left: 20px; }
 .side .tab.shows { background: var(--raised); }
 .side .tab.shows:not([aria-selected=true]) { color: var(--soft); }
 .many.shows:not([aria-selected=true], :hover) .sign { opacity: var(--pale); }
@@ -455,14 +466,15 @@ html:not(.side) :is(#sheet, #panes, #bar > #slot, #faves, #here, #lists, #agents
 @keyframes from-right { from { transform: translateX(28px); } }
 @keyframes from-left { from { transform: translateX(-28px); } }
 #space { left: 8px; bottom: 44px; width: 300px; padding: var(--pad); }
-#space #called { width: 100%; }
+#bunch { width: 260px; padding: var(--pad); }
+#space #called, #bunch-name { width: 100%; }
 #space p { margin: 0; }
-#colours { display: flex; gap: 4px; margin: 12px 0 4px; }
-#colours label { flex: 1; height: 32px; display: grid; place-items: center; border-radius: var(--corner); }
-#colours label:has(:checked) { box-shadow: inset 0 0 0 1px var(--ink); }
-#colours label:has(:focus-visible) { outline: 2px solid var(--ink); }
-#colours input { position: absolute; opacity: 0; }
-#colours .dot { width: 14px; height: 14px; }
+#colours, #hues { display: flex; gap: 4px; margin: 12px 0 4px; }
+#colours label, #hues label { flex: 1; height: 32px; display: grid; place-items: center; border-radius: var(--corner); }
+#colours label:has(:checked), #hues label:has(:checked) { box-shadow: inset 0 0 0 1px var(--ink); }
+#colours label:has(:focus-visible), #hues label:has(:focus-visible) { outline: 2px solid var(--ink); }
+#colours input, #hues input { position: absolute; opacity: 0; }
+#colours .dot, #hues .dot { width: 14px; height: 14px; }
 #drop-space { margin-right: auto; }
 /* An agent is in this tab, or asks for that. What it does stands below, among the agents. */
 .side :is(.agent, .asks) { box-shadow: none; animation: none; }
@@ -637,7 +649,7 @@ html:not(.side) .fresh :is(#row:has(#home[hidden]) #reload, #home) { margin-righ
 .row .sign { color: var(--soft); }
 [role=menu] .row[aria-expanded=true] { background: var(--hover); }
 .row.on, [role=menu] .row:focus, #logins .row:focus, .zoom button:focus { background: var(--this) var(--pick); outline: 0; }
-.aims, .book.aims, #menu .row.aims, .tab:focus-visible, .book:focus-visible, #shelf:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.aims, .book.aims, #menu .row.aims, .tab:focus-visible, .bunch:focus-visible, .book:focus-visible, #shelf:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .row .end { order: 1; margin-left: auto; padding-left: 24px; color: var(--soft); flex: none; }
 /* Easy to hit: as high as the row, up to its end. */
 .row .forget { align-self: stretch; display: grid; place-items: center; margin-right: -12px; padding: 0 12px; visibility: hidden; }
@@ -892,7 +904,7 @@ body:has(#notice:not([hidden], .high)) :is(#history, #passwords) { max-height: c
     :root, .private { forced-color-adjust: none; --strip: Canvas; --bar: Canvas; --field: Canvas; --raised: Canvas; --ink: CanvasText; --soft: CanvasText; --line: CanvasText; --warn: CanvasText;
         --hover: Highlight; --press: Highlight; --pick: Highlight; --mark: Highlight; --badge: Highlight; --red: Highlight; --shade: transparent; }
     .side[data-colour] { --strip: Canvas; }
-    :is(button:enabled, .tab, .row, .book, .helper, .file):hover, :is(.tab, .row)[aria-selected=true], .tool[aria-expanded=true], #safety[aria-expanded=true], .row.on, :is(.row, .book, .zoom button):focus, :is(.choices, #colours) label:has(:checked), #agent, .you {
+    :is(button:enabled, .tab, .bunch, .row, .book, .helper, .file):hover, :is(.tab, .row)[aria-selected=true], .tool[aria-expanded=true], #safety[aria-expanded=true], .row.on, :is(.row, .book, .zoom button):focus, :is(.choices, #colours, #hues) label:has(:checked), #agent, .you {
         --raised: Highlight; --ink: HighlightText; --soft: HighlightText; --warn: HighlightText; --red: HighlightText; background: Highlight !important; color: HighlightText !important; }
     ::selection { color: HighlightText; }
     #field, .tab button:hover { outline: 1px solid var(--ink); }
@@ -1184,6 +1196,11 @@ body:has(#notice:not([hidden], .high)) :is(#history, #passwords) { max-height: c
     <p id="without-space" hidden></p>
     <div class="ends"><button class="choice" type="button" id="drop-space">Remove</button><button class="choice" type="button" id="unspace">Cancel</button><button class="choice main" id="keep-space"></button></div>
 </form>
+<form class="sheet" id="bunch" role="dialog" aria-label="Group of tabs" autocomplete="off" hidden>
+    <input id="bunch-name" aria-label="Name of the group" placeholder="Name of the group" maxlength="40" spellcheck="false">
+    <div id="hues" role="radiogroup" aria-label="Colour"></div>
+    <div class="ends"><button class="choice main">Done</button></div>
+</form>
 <section class="sheet" id="crash" role="alert" hidden>
     <b id="trouble"></b>
     <p class="soft" id="why"></p>
@@ -1417,7 +1434,7 @@ const set_at = (list, i, e) => { if (list.children[i] !== e) mark_rows(), list.i
 
 /// Where each row stood before the first of them got another place, which tabs there were, and what ends the way of the rows.
 let rows_at = null, order = '', arrived = 0
-const all_rows = () => [...$('bar').querySelectorAll('.tab, #new, #find-tab, #line')]
+const all_rows = () => [...$('bar').querySelectorAll('.tab, .bunch, #new, #find-tab, #line')]
 const on_their_way = () => $('bar').querySelector('.comes')
 const scrolled = () => side ? $('lists').scrollTop : $('tabs').scrollLeft
 function mark_rows() { if (!rows_at) rows_at = new Map(all_rows().map(e => [e, e.getBoundingClientRect()])), rows_at.scrolled = scrolled() }
@@ -1459,18 +1476,32 @@ function under(e) {
 }
 
 function draw_tabs() {
-    const list = $('tabs'), old = new Map([...list.children].map(e => [e.dataset.id, e])), mine = in_list()
-    mine.forEach((t, i) => {
+    const list = $('tabs'), old = new Map([...list.children].map(e => [e.dataset.id ?? `group ${e.dataset.group}`, e])), mine = in_sight_of(in_list()), named = new Set
+    let at = 0
+    for (const t of in_list()) {
+        const g = group_of(t)
+        if (g && !named.has(g)) {
+            named.add(g)
+            const key = `group ${g.id}`, e = old.get(key) ?? new_label()
+            old.delete(key)
+            set_at(list, at++, e)
+            dress_label(e, g)
+        }
+        const i = mine.indexOf(t)
+        if (i < 0) continue
         const e = old.get(String(t.id)) ?? new_row()
         e.dataset.id = t.id
         old.delete(String(t.id))
-        set_at(list, i, e)
+        set_at(list, at++, e)
+        e.classList.toggle('in', !!g)
+        if (g) e.dataset.colour = g.colour
+        else delete e.dataset.colour
         // With its place, as Orca leaves out what is called like the page. VoiceOver, NVDA and Narrator count them themselves.
         const all = row_of(t), row = all.filter(x => mine.includes(x)), n = row.length, others = all.filter(x => x !== t).map(name_of).join(', ')
-        dress(e, t, name_of(t), (others ? `, beside ${others}` : '') + (mine.length > 1 && !on_mac && !on_windows ? `, ${i + 1} of ${mine.length}` : ''))
+        dress(e, t, name_of(t), (g ? `, in the group ${name_of_group(g)}` : '') + (others ? `, beside ${others}` : '') + (mine.length > 1 && !on_mac && !on_windows ? `, ${i + 1} of ${mine.length}` : ''))
         for (const [name, on] of [['part', n > 1], ['first', n > 1 && row[0] === t], ['last', n > 1 && row[n - 1] === t], ['many', n > 2], ['shows', others && all.includes(tab())]]) e.classList.toggle(name, !!on)
         e.style.setProperty('--parts', n)
-    })
+    }
     if (old.size) mark_rows()
     for (const e of old.values()) e.remove()
     draw_kept()
@@ -1486,12 +1517,13 @@ function settle() {
     if (now !== in_sight) in_sight = now, scroll_to_tab()
     draw_room()
     glide()
+    if (to_name) name_group(to_name)
     if (lifted?.goes && !leaves) follow()
 }
 /// While the side has room for all rows, none is cut off on its way.
 const draw_room = () => $('lists').classList.toggle('roomy', side && $('lists').scrollHeight <= $('lists').clientHeight + 1)
 /// Once the titles have no room above the page any more, a button leads to them.
-const draw_find_tab = () => show('find-tab', !side && state.tabs.length > 1 && state.tabs.length * 140 > $('tabs').clientWidth)
+const draw_find_tab = () => show('find-tab', !side && state.tabs.length > 1 && in_sight_of(state.tabs).length * 140 > $('tabs').clientWidth)
 const scroll_to_tab = () => $('bar').querySelector('.tab[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 // At the side it gets shorter when agents come, and above the page when the window does.
 new ResizeObserver(() => { if (side && !on_their_way()) scroll_to_tab(), draw_room() }).observe($('lists'))
@@ -1500,6 +1532,8 @@ new ResizeObserver(() => { if (!side && !on_their_way()) scroll_to_tab(); draw_f
 const no_strip = () => !side && $('strip').hidden
 /// The tabs that the strip has. At the side those of agents are in a list of their own, and so are those that stay.
 const in_list = () => side ? state.tabs.filter(t => t.agent?.is !== 'own' && !t.home && t.here) : state.tabs
+/// Without those that are folded away with their group. What shows right now always has its row.
+const in_sight_of = list => list.filter(t => !group_of(t)?.shut || row_of(tab()).includes(t))
 /// For which tabs the strip was scrolled last.
 let in_sight = ''
 
@@ -1623,6 +1657,7 @@ function cover() {
     if (!state.tabs.length) return
     if (panels.length) fit_panels()
     if (/^(site|downloads|bookmark|behind)$/.test(open)) hang($(open), return_to)
+    if (open === 'bunch') hang($('bunch'), label_of(its_form))
     if ($('dialog').matches('.wish')) tie($('dialog'))
     const [left, high, edge] = page_at(), [begins, ends] = own_place(), end = innerWidth - ends
     const between = draw_panes(high, edge)
@@ -1867,6 +1902,8 @@ function close_tab(id) {
 $('tabs').addEventListener('mouseleave', () => $('tabs').style.removeProperty('--most'))
 $('tabs').addEventListener('wheel', e => { if (!side) $('tabs').scrollLeft += e.deltaX || e.deltaY })
 $('tabs').addEventListener('contextmenu', e => {
+    const named = state.groups?.find(g => g.id === +e.target.closest('.bunch')?.dataset.group)
+    if (named) return group_menu(named, e.clientX, e.clientY)
     const id = +e.target.closest('.tab')?.dataset.id, at = state.tabs.findIndex(t => t.id === id), t = state.tabs[at]
     if (!t) return
     const others = in_list().filter(x => x !== t), after = in_list().slice(in_list().indexOf(t) + 1)
@@ -1876,6 +1913,7 @@ $('tabs').addEventListener('contextmenu', e => {
         ['Duplicate', '', is_page(t) && (() => run('ui.duplicate', { tab: id }))],
         ['Move to new window', '', state.tabs.length > 1 && (() => run('ui.move_out', { tab: id }))],
         ...row_of(t).length > 1 ? [['Alone again', '', () => run('ui.alone', { tab: id })]] : can_join(t) ? [[BESIDE, '', () => run('ui.beside', { tab: id, to: state.active })]] : [],
+        ...ways_to_group(t),
         [t.silent ? 'Unmute' : 'Mute', '', () => run('ui.hush', { tab: id, on: !t.silent })],
         ['Put to sleep', '', can_sleep(t) && (() => put_to_sleep([t]))],
         ['Put other tabs to sleep', '', others.some(can_sleep) && (() => put_to_sleep(others))],
@@ -1952,18 +1990,25 @@ addEventListener('pointermove', e => {
 let lifted = null
 function take_hold(e, row) {
     const { x: left } = row.getBoundingClientRect()
-    lifted = { row, left, at: e.clientX - left, x: e.clientX, goes: false, to: -1 }
+    lifted = { row, left, at: e.clientX - left, x: e.clientX, goes: false, to: '' }
 }
 /// It hangs from the mouse, and is among the others where its middle is.
 function follow(x = lifted.x) {
-    const { row, at } = lifted, list = $('tabs'), all = [...list.children], from = all.indexOf(row)
-    if (from < 0) return
-    const place = Math.max(all[0].offsetLeft, Math.min(x - at + list.scrollLeft, all.at(-1).offsetLeft)), middle = place + row.offsetWidth / 2
+    // The name of a group that has no other tab goes along with it.
+    const { row, at } = lifted, list = $('tabs'), t = state.tabs.find(t => t.id === dragged), all = [...list.children].filter(e => !is_alone_in(t) || +e.dataset.group !== t.group), from = all.indexOf(row)
+    if (from < 0 || !t) return
+    const wanted = x - at + list.scrollLeft, left = Math.max(all[0].offsetLeft, Math.min(wanted, all.at(-1).offsetLeft)), middle = left + row.offsetWidth / 2
     lifted.x = x
     row.classList.add('held')
-    row.style.transform = `translateX(${place - row.offsetLeft}px)`
-    const to = all.findIndex(e => middle < e.offsetLeft + e.offsetWidth + 1)
-    if (to >= 0 && to !== from && to !== lifted.to) run('move', { tab: dragged, to: lifted.to = to })
+    row.style.transform = `translateX(${left - row.offsetLeft}px)`
+    const over = all.findIndex(e => middle < e.offsetLeft + e.offsetWidth + 1)
+    // Behind a group that is the last there is no tab to pass. A little further right is out of it.
+    const ends = over === from && from === all.length - 1 && t.group && !is_alone_in(t) && wanted > row.offsetLeft + 24
+    if (over < 0 || over === from && !ends) return
+    const [to, group] = ends ? [state.tabs.indexOf(t), 0] : place_over(all[over], t, over > from), key = `${to} ${group}`
+    if (key === lifted.to || to === state.tabs.indexOf(t) && group === t.group) return
+    lifted.to = key
+    place(dragged, to, group)
 }
 /// And lands in its place.
 function let_fall() {
@@ -1975,7 +2020,7 @@ function let_fall() {
 }
 /// A tab from somewhere is over this window, or came in: a line shows where it goes. Below the bar it goes nowhere.
 hemo.on('carried', c => {
-    const strip = $(side || no_strip() ? 'bar' : 'strip'), all = [...$('tabs').children].map(e => e.getBoundingClientRect()), { bottom: low, right: far } = strip.getBoundingClientRect()
+    const strip = $(side || no_strip() ? 'bar' : 'strip'), shown = [...$('tabs').querySelectorAll('.tab')], all = shown.map(e => e.getBoundingClientRect()), { bottom: low, right: far } = strip.getBoundingClientRect()
     const is_beside = !c || (side ? c.x > far + 10 : c.y > low + 10), to = is_beside ? -1 : no_strip() ? all.length : all.filter(r => side ? c.y > r.y + r.height / 2 : c.x > r.x + r.width / 2).length
     const shows = to >= 0 && !c.dropped, zone = c && zone_at(c.x, c.y, carried)
     show_zone(!c?.dropped && zone)
@@ -1984,11 +2029,12 @@ hemo.on('carried', c => {
     $('gap').style.cssText = side ? `left:12px;width:${width() - 24}px;height:2px;top:${to < all.length ? all[Math.max(to, 0)]?.y - 2 : all.at(-1)?.bottom}px` : `left:${to < all.length ? all[Math.max(to, 0)]?.x - 2 : all.at(-1)?.right}px;top:${low - 28}px`
     // Agents' tabs, which the list leaves out, keep their places among the others.
     if (c?.dropped && zone) run('ui.take', { to: -1, beside: zone.beside, left: zone.left })
-    else if (c?.dropped) run('ui.take', { to: to < 0 || to >= all.length ? to < 0 ? to : state.tabs.length : state.tabs.indexOf(in_list()[to]), x: c.x, y: c.y })
+    else if (c?.dropped) run('ui.take', { to: to < 0 || to >= all.length ? to < 0 ? to : state.tabs.length : state.tabs.findIndex(t => t.id === +shown[to].dataset.id), x: c.x, y: c.y })
 })
 $('tabs').addEventListener('click', e => {
     // A cross that was on its way when somebody pressed it is the one they meant.
-    const at = pressed?.contains(document.elementFromPoint(e.clientX, e.clientY)) ? pressed : e.target, id = +at.closest('.tab')?.dataset.id
+    const at = pressed?.contains(document.elementFromPoint(e.clientX, e.clientY)) ? pressed : e.target, id = +at.closest('.tab')?.dataset.id, named = state.groups?.find(g => g.id === +at.closest('.bunch')?.dataset.group)
+    if (named && !is_dropped) return fold_group(named)
     pressed = null
     if (at.closest('button') && (first || !e.detail)) close_tab(id)
     if (at.closest('.sound')) run('ui.hush', { tab: id, on: !at.closest('.silent') })
@@ -2046,6 +2092,123 @@ hemo.on('bookmark', ({ star, folders, added, listed }) => {
     name.select()
 })
 $('zoom').onclick = press('zoom reset')
+
+// --- Groups of tabs ---
+
+const group_of = t => t?.group ? state.groups?.find(g => g.id === t.group) : undefined
+const its_tabs = g => state.tabs.filter(t => t.group === g.id)
+const is_alone_in = t => !!t?.group && !state.tabs.some(x => x !== t && x.group === t.group)
+const name_of_group = g => g.name || its_tabs(g).slice(0, 2).map(t => name_of(t).slice(0, 30)).join(', ')
+function new_label() {
+    const e = make('div', { className: 'bunch', innerHTML: '<i class="dot"></i><span></span><em></em>', tabIndex: -1 })
+    e.setAttribute('role', 'button')
+    return e
+}
+function dress_label(e, g) {
+    const n = its_tabs(g).length, many = n === 1 ? '1 tab' : `${n} tabs`
+    e.dataset.group = g.id
+    e.dataset.colour = g.colour
+    e.classList.toggle('bare', !g.name && !g.shut)
+    e.children[1].textContent = g.name
+    e.children[2].textContent = g.shut ? n : ''
+    e.setAttribute('aria-expanded', !g.shut)
+    e.setAttribute('aria-label', `Group ${name_of_group(g)}, ${many}`)
+    e.title = `${g.name ? `${g.name}, ` : ''}${many}`
+}
+const label_of = id => $('tabs').querySelector(`.bunch[data-group="${id}"]`)
+const fold_group = g => run('ui.fold_group', { group: g.id, on: !g.shut })
+/// The group that gets its name as soon as it is there, and the one that the form is about.
+let to_name = 0, its_form = 0
+async function group_tab(id) {
+    to_name = await run('ui.group', { tab: id, into: 0 }) || 0
+    if (to_name) name_group(to_name)
+}
+function name_group(id) {
+    const g = state.groups?.find(g => g.id === id), e = label_of(id)
+    if (!g || !e) return
+    to_name = 0
+    its_form = id
+    $('bunch-name').value = g.name
+    $('hues').replaceChildren(...COLOURS.map(c => make('label', { title: c }, make('input', { type: 'radio', name: 'hue', value: c, checked: c === g.colour, ariaLabel: c }), make('i', { className: 'dot' }))))
+    for (const e of $('hues').children) e.dataset.colour = e.title
+    open_sheet('bunch', null, $('bunch-name'))
+    hang($('bunch'), e)
+    cover()
+    $('bunch-name').select()
+}
+const change_group = () => run('ui.change_group', { group: its_form, name: $('bunch-name').value, colour: $('hues').querySelector(':checked').value })
+// Each colour shows at once.
+$('hues').addEventListener('change', change_group)
+$('bunch-name').addEventListener('change', change_group)
+$('bunch').onsubmit = e => {
+    e.preventDefault()
+    change_group()
+    close_sheet()
+}
+function group_menu(g, x, y) {
+    const all = its_tabs(g), rows = [...$('tabs').children], e = label_of(g.id), last = rows.findLast(r => r === e || all.some(t => t.id === +r.dataset.id))
+    open_menu([
+        ['New tab in this group', '', () => run('ui.open_in_group', { group: g.id })],
+        ['Name and colour', 'F2', () => name_group(g.id)],
+        [g.shut ? 'Unfold' : 'Fold away', '', () => fold_group(g)],
+        [side ? 'Move up' : 'Move left', '', rows.indexOf(e) > 0 && (() => run('ui.move_group', { group: g.id, back: true }))],
+        [side ? 'Move down' : 'Move right', '', last !== rows.at(-1) && (() => run('ui.move_group', { group: g.id, back: false }))],
+        null,
+        ['Ungroup', '', () => run('ui.split_group', { group: g.id })],
+        ['Close the group', '', () => all.forEach(t => run('ui.close', { tab: t.id }))],
+    ], x, y)
+}
+/// What the menu of a tab has of them.
+function ways_to_group(t) {
+    if (t.agent?.is === 'own' || side && t.home) return []
+    const g = group_of(t), others = state.groups.filter(x => x !== g && its_tabs(x).some(y => y.space === t.space))
+    return [...is_alone_in(t) ? [] : [['Add to a new group', '', () => group_tab(t.id)]], ...others.length ? [['Add to group', '›', others.map(x => [name_of_group(x), '', () => run('ui.group', { tab: t.id, into: x.id })])]] : [],
+        ...g ? [['Take out of its group', '', () => run('ui.ungroup', { tab: t.id })]] : []]
+}
+/// Puts a tab somewhere else, into this group or none.
+const place = (tab, to, group = 0) => state.groups?.length ? run('ui.place', { tab, to, group }) : run('move', { tab, to })
+/// Where a tab above the page goes whose middle is over this label or tab: between which others, and into which group.
+function place_over(e, t, is_onward) {
+    const over = state.tabs.find(x => x.id === +e.dataset.id), g = over ? group_of(over) : state.groups.find(g => g.id === +e.dataset.group), its = g ? its_tabs(g).filter(x => x !== t) : [], own = is_alone_in(t) ? t.group : 0
+    if (over && !(g?.shut && g.id !== t.group)) return [state.tabs.indexOf(over), g?.id ?? own]
+    // Past a whole one that is folded away, or from the left over the name of an open one, behind which it is the first. From the right it comes before that.
+    const first = state.tabs.indexOf(its[0]), last = state.tabs.indexOf(its.at(-1))
+    return !is_onward ? [first, own] : g.shut ? [last, own] : [first - 1, g.id]
+}
+/// Somebody holds the name of a group, and all of it goes along once that is past the middle of what is beside it.
+let bunch = null
+function pull_group(e) {
+    bunch.goes ||= Math.hypot(e.clientX - bunch.x, e.clientY - bunch.y) > 4
+    const label = label_of(bunch.id)
+    if (!bunch.goes || !label || bunch.order === order_of()) return
+    label.classList.add('held')
+    const at = side ? e.clientY : e.clientX, spans = []
+    // A group and the tabs of a row count as one.
+    for (const r of $('tabs').children) {
+        const t = state.tabs.find(t => t.id === +r.dataset.id), key = r.dataset.group ?? t?.group ?? 0, b = r.getBoundingClientRect(), [from, to] = side ? [b.y, b.bottom] : [b.x, b.right]
+        const one = +key ? `g${+key}` : side && t?.row ? `r${t.row}` : `t${r.dataset.id}`
+        if (spans.at(-1)?.one === one) spans.at(-1).to = to
+        else spans.push({ one, from, to })
+    }
+    const i = spans.findIndex(s => s.one === `g${bunch.id}`), before = spans[i - 1], after = spans[i + 1], middle = s => (s.from + s.to) / 2
+    const back = before && at < middle(before)
+    if (!back && !(after && at > middle(after))) return
+    bunch.order = order_of()
+    run('ui.move_group', { group: bunch.id, back: !!back })
+}
+const order_of = () => state.tabs.map(t => t.id).join()
+addEventListener('pointermove', e => { if (bunch) e.buttons ? pull_group(e) : drop_group() })
+function drop_group() {
+    if (!bunch) return
+    label_of(bunch.id)?.classList.remove('held')
+    if (bunch.goes) is_dropped = true, setTimeout(() => is_dropped = false)
+    bunch = null
+}
+for (const type of ['pointerup', 'pointercancel', 'blur']) addEventListener(type, drop_group)
+$('tabs').addEventListener('pointerdown', e => {
+    const label = e.target.closest('.bunch')
+    if (label && !e.button) bunch = { id: +label.dataset.group, x: e.clientX, y: e.clientY, goes: false }
+})
 
 // --- What stays at the side ---
 
@@ -2245,10 +2408,13 @@ $('bar').addEventListener('mouseover', e => {
 /// The arrow keys go through all that is there from the top down.
 $('bar').addEventListener('keydown', e => {
     const row = e.target
-    if (!row.matches('.tab')) return
-    const all = [...$('bar').querySelectorAll('.tab')], at = all.indexOf(row), is_folder = row.matches('.folder'), id = +row.dataset.id
+    if (!row.matches('.tab, .bunch')) return
+    const all = [...$('bar').querySelectorAll('.tab, .bunch')], g = state.groups?.find(g => g.id === +row.dataset.group), at = all.indexOf(row), is_folder = row.matches('.folder'), id = +row.dataset.id
     const to = { [side ? 'ArrowDown' : 'ArrowRight']: all[at + 1], [side ? 'ArrowUp' : 'ArrowLeft']: all[at - 1], Home: all[0], End: all.at(-1) }[e.key]
     if (to) to.focus()
+    else if (g && (e.key === 'Enter' || e.key === ' ' || side && (e.key === 'ArrowRight' && g.shut || e.key === 'ArrowLeft' && !g.shut))) fold_group(g)
+    else if (g && e.key === 'F2') name_group(g.id)
+    else if (g) return
     else if (is_folder && e.key === 'Enter' && another_tab(e)) { if (!e.repeat) open_all(row.k) }
     else if (e.key === 'Enter' || e.key === ' ') { open_row(row); if (!is_folder) to_page() }
     else if (is_folder && (e.key === 'ArrowRight' && row.k.is_shut || e.key === 'ArrowLeft' && !row.k.is_shut)) open_row(row)
@@ -2625,7 +2791,7 @@ let aim = null
 let is_dropped = false
 function hold(e, row, id = +row.dataset.id) {
     const r = row.getBoundingClientRect()
-    held = { row, k: row.k, key: row.key, id, x: e.clientX, y: e.clientY, goes: false, at: [e.clientX - r.x, e.clientY - r.y], wide: r.width, from: state.tabs.findIndex(t => t.id === id) }
+    held = { row, k: row.k, key: row.key, id, x: e.clientX, y: e.clientY, goes: false, at: [e.clientX - r.x, e.clientY - r.y], wide: r.width, from: state.tabs.findIndex(t => t.id === id), group: state.tabs.find(t => t.id === id)?.group ?? 0 }
 }
 /// A row at the side hangs from the mouse, but only over the side: beyond it the page shows where it would go.
 function hang_row(x, y, shows, a) {
@@ -2651,9 +2817,9 @@ function let_loose() {
     if (!held) return
     rest_on(null)
     held.row.classList.remove('leaves', 'held')
-    const { ghost, now, row, id, from } = held
+    const { ghost, now, row, id, from, group } = held
     // Nobody let it go here: it is where it was.
-    if (ghost && !is_dropped && !held.k && from >= 0 && state.tabs[from]?.id !== id) run('move', { tab: id, to: from })
+    if (ghost && !is_dropped && !held.k && from >= 0 && (state.tabs[from]?.id !== id || state.tabs[from].group !== group)) place(id, from, group)
     ghost?.remove()
     // It lands from where it was let go.
     if (ghost && !ghost.hidden && row.isConnected) set_off([row], (e, r) => [now[0] - r.x, now[1] - r.y])
@@ -2669,7 +2835,7 @@ function put_down() {
     is_dropped = true
     setTimeout(() => is_dropped = false)
     if (!aim) return
-    const { k, key, id } = held, { into, before, to } = aim
+    const { k, key, id } = held, { into, before, to, group } = aim
     if (aim.beside) held.is_agents ? run('ui.show_tab', { tab: id, ...aim }) : id ? run('ui.beside', { tab: id, to: aim.beside, left: aim.left }) : run('ui.open', { url: key, beside: aim.beside, left: aim.left })
     else if (aim.space) {
         if (id && k?.folder !== FAVES) to_space(id, aim.space)
@@ -2681,12 +2847,12 @@ function put_down() {
     } else if (into) run('ui.pin', { tab: id, into, before })
     else if (!k) {
         if (row_of(state.tabs.find(t => t.id === id)).length > 1) run('ui.alone', { tab: id })
-        run('move', { tab: id, to })
+        place(id, to, group)
     }
     else if (k.url) run('ui.unpin', { what: key, folder: k.folder, stays: true }).then(() => {
         // It comes at the beginning or the end of the others.
         const t = state.tabs.find(t => t.id === id)
-        if (t) run('move', { tab: id, to })
+        if (t) place(id, to, group)
     })
     if (open === 'menu') close_sheet()
 }
@@ -2725,7 +2891,7 @@ function aim_at(x, y) {
     }
     if (is_folder) return null
     // In its own row it changes places with those beside it.
-    const all = [...$('tabs').children], own = all.indexOf(row), top = today.y - (all[0]?.offsetTop ?? 0)
+    const t = state.tabs.find(t => t.id === held.id), is_alone = is_alone_in(t), all = [...$('tabs').children].filter(e => !is_alone || +e.dataset.group !== t.group), own = all.indexOf(row), top = today.y - (all[0]?.offsetTop ?? 0)
     if (row.matches('.part') && y >= rect(row).y && y < rect(row).bottom) {
         const e = [...$('tabs').children].find(e => rect(e).y === rect(row).y && x >= rect(e).x && x < rect(e).right), left = e && x < rect(e).x + rect(e).width / 2
         return e && e !== row ? { beside: +e.dataset.id, left, line: [left ? rect(e).x - 1 : rect(e).right - 1, rect(e).y, 2, rect(e).height] } : null
@@ -2733,8 +2899,12 @@ function aim_at(x, y) {
     // One of these makes room as soon as that middle is over it. Whoever comes from elsewhere goes before the one whose upper half it is over.
     const next = all.find((e, i) => e !== row && y < top + e.offsetTop + (own < 0 ? e.offsetHeight / 2 : i < own ? e.offsetHeight : 0)), last = all.findLast(e => e !== row)
     // Counted without the one that goes.
-    const strip = state.tabs.filter(t => t.id !== held.id), to = next ? strip.findIndex(t => t.id === +next.dataset.id) : strip.length
-    return { to, line: next ? over(rect(next), rect(next).y) : last ? over(rect(last), rect(last).bottom + 2) : null }
+    const strip = state.tabs.filter(t => t.id !== held.id), shut = next && !next.dataset.group && group_of(state.tabs.find(t => t.id === +next.dataset.id)), first = +next?.dataset.group || (shut?.shut && shut.id !== t?.group ? shut.id : 0)
+    const to = first ? strip.findIndex(t => t.group === first) : next ? strip.findIndex(t => t.id === +next.dataset.id) : strip.length
+    // Before one of a group it is in that. Behind the last one of its own it stays in there, until it is well below all rows.
+    const others = all.filter(e => e !== row), before = others[(next ? others.indexOf(next) : others.length) - 1], in_row = e => +e?.dataset.group || (state.tabs.find(t => t.id === +e?.dataset.id)?.group ?? 0)
+    const inside = !first && in_row(next) || (t?.group && in_row(before) === t.group && (next || y < rect(last).bottom + 24 || own >= 0 && y < rect(row).bottom + 8) ? t.group : 0), group = inside || (is_alone ? t.group : 0)
+    return { to, group, line: next ? over(rect(next), rect(next).y) : last ? over(rect(last), rect(last).bottom + 2) : null }
 }
 addEventListener('pointermove', e => {
     if (!held) return
@@ -2771,7 +2941,8 @@ addEventListener('pointermove', e => {
     // Among the tabs of today it is there at once, and the others make room.
     if (a?.to >= 0 && !held.k && !held.row.matches('.part')) {
         a.line = null
-        if (a.to !== state.tabs.findIndex(t => t.id === held.id) && a.to !== aim?.to) run('move', { tab: held.id, to: a.to })
+        const t = state.tabs.find(t => t.id === held.id)
+        if ((a.to !== state.tabs.indexOf(t) || a.group !== (t?.group ?? 0)) && (a.to !== aim?.to || a.group !== aim.group)) place(held.id, a.to, a.group)
     }
     // Its tab leaves only a little further out, and is there until then.
     hang_row(e.clientX, e.clientY, !is_far || dragged !== null, a)
@@ -3269,7 +3440,7 @@ addEventListener('keydown', e => {
     else if (open) close_sheet(true)
     else if (settings.contains(e.target) && in_settings.value) in_settings.value = '', filter_settings(), in_settings.focus()
     // From a button of the toolbar, or from the developer tools, back to the page.
-    else if (document.activeElement?.matches('#bar button, #bar .tab, #shelf, #shelf .book, #pull, #tools *')) document.activeElement.blur(), to_page()
+    else if (document.activeElement?.matches('#bar button, #bar .tab, #bar .bunch, #shelf, #shelf .book, #pull, #tools *')) document.activeElement.blur(), to_page()
 })
 /// What is held down presses nothing here, as a question may have come under it meanwhile.
 addEventListener('keydown', e => { if (e.repeat && (e.key === 'Enter' && !e.target.matches('textarea') || e.key === ' ' && e.target.closest('button'))) e.preventDefault() }, true)
@@ -3444,6 +3615,7 @@ function commands() {
     return [...entries(quiet_there), ...plugin_acts(), ['Zoom in', 'Ctrl++', press('zoom in')], ['Zoom out', 'Ctrl+-', press('zoom out')],
         ['Pin this page', '', can_pin && (() => run('ui.pin', { ...to, into: space().root }))], ['Make this page a favourite', '', can_pin && (() => run('ui.pin', { ...to, into: FAVES }))],
         [t?.silent ? 'Unmute this tab' : 'Mute this tab', '', () => run('ui.hush', { ...to, on: !t.silent })], ['Duplicate this tab', '', is_page(t) && (() => run('ui.duplicate', to))],
+        ...t ? ways_to_group(t).filter(w => !Array.isArray(w[2])).map(([name, keys, act]) => [name.replace('Add to', 'Add this tab to').replace('Take out', 'Take this tab out'), keys, act]) : [],
         ['Open something side by side', '', can_stand(t) && row_of(t).length < 4 && (() => ask('beside'))], ['Show this page alone again', '', row_of(t).length > 1 && (() => run('ui.alone', to))],
         ['Move this tab to a new window', '', state.tabs.length > 1 && (() => run('ui.move_out', to))], ['Close this tab', 'Ctrl+W', press('close')], ['Clear the tabs of today', '', $('tidy').onclick],
         ['Dark mode', is_dark() ? 'On' : 'Off', !is_private && (() => set('dark', 'other'))], ['Dark pages', is_dark() && state.night ? 'On' : 'Off', !is_private && darken_pages],
@@ -5371,7 +5543,7 @@ hemo.on('onward', () => {
         const question = waits() ? $('message') : $('keeps')
         if (question.checkVisibility()) return run('ui.focus', { to: 'interface' }), question.focus()
     }
-    if ((at?.matches('#bar .tab') || at === $('address') && no_strip()) && !tab()?.fresh) return at.blur(), to_page()
+    if ((at?.matches('#bar .tab, #bar .bunch') || at === $('address') && no_strip()) && !tab()?.fresh) return at.blur(), to_page()
     if (at !== $('address') || no_strip()) return focus_address()
     stop_asking()
     run('ui.focus', { to: 'interface' })

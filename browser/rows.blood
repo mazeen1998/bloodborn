@@ -80,6 +80,7 @@ pub fn Browser.put_beside(mut b: Browser, id: u32, to: u32, is_left: bool, goes:
     for i in all { sum += b.tabs[i].part.to_u64() }
     b.tabs[t].part = (sum / all.len()).to_u32()
     b.tabs[t].row = b.tabs[o].row
+    b.tabs[t].group = b.tabs[o].group
     if !is_mixed { b.tabs[t].space = b.tabs[o].space }
     let x = try b.tabs.remove(t)
     if move x is .Ok(x) { let _ = try b.tabs.insert((b.tab(to) ?? 0) + if is_left { 0 } else { 1 }, x) }

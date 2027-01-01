@@ -101,6 +101,8 @@ pub struct Tab {
     /// The address of the bookmark at the side that it stands for, wherever it is by now, or nothing: `pins.blood`. And the space that it is in: `spaces.blood`.
     pub home: str = ""
     pub space: u32 = 0
+    /// The group that it is in, or 0: `groups.blood`.
+    pub group: u32 = 0
     /// Those of a window with the same number are one row at the side and show beside each other, each with its part of the width: `rows.blood`. 0: it is alone.
     pub row: u32 = 0
     pub part: u32 = PART

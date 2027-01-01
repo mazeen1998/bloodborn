@@ -208,6 +208,8 @@ pub struct Browser {
     cleared: u64 = 0
     /// Tabs that were, the one that closed last at the end, and where each was in the strip: `past.blood`.
     closed: Vec<(PastTab, u64)> = []
+    /// The groups of all windows, and those that only closed tabs were in: `groups.blood`.
+    groups: Vec<TabGroup> = []
     /// All bookmarks as they were before somebody deleted a folder of them: `drop_folder`.
     dropped: Vec<str> = []
     /// The plugin that somebody removed last, with what it kept: `remove_plugin`.
@@ -755,6 +757,7 @@ pub fn with_browser(move options: Options, body: (mut Browser) -> ()) -> Restart
             }
             b.after_restart(held)
             b.recall_downloads()
+            b.recall_groups()
             b.recall_chip()
             // Before the network runs, or this would undo what Windows says there.
             b.use_ways(b.options.ways.clone(), b.options.trusts.clone())
@@ -1519,6 +1522,11 @@ fn Browser.add_tab(mut b: Browser, select: bool, user: u32 = 0, from: u32 = 0, w
     let is_users = !b.fronts[k].is_behind && (agent != 0 || !b.options.only_opens && b.tabs.any({ t => t.asked().is_some() }))
     let (hides_from, hides_until) = if is_users { (1u64, std.u64.MAX) } else { (0u64, 0u64) }
     let _ = try b.tabs.insert(at, Tab { id, window: b.fronts[k].id, page: 0, live: 0, url: "about:blank", title: "", session: Map.new(), told: Set.new(), user: whose, agent, beside: from, space: place, hides_from, hides_until })
+    // What a tab leads to is in its group.
+    if agent == 0 && b.tab(from) is .Some(i) && b.tab(id) is .Some(n) && b.tabs[i].window == b.tabs[n].window && b.tabs[i].space == b.tabs[n].space {
+        let g = b.tabs[i].group
+        b.tabs[n].group = g
+    }
     let old = b.fronts[k].active
     // Whoever goes on in a new tab comes back to the page it is from, and not to those that wait behind.
     let there = b.fronts[k].id
@@ -1737,6 +1745,7 @@ pub fn Browser.move_tab(mut b: Browser, id: u32, to: u64) needs { Machine } {
     }
     // Away from those that it stood beside it is alone.
     if row != 0 && b.tab(id) is .Some(t) && !(t > 0 && b.tabs[t - 1].row == row || t + 1 < b.tabs.len() && b.tabs[t + 1].row == row) { b.leave_row(id) }
+    b.regroup(id)
     b.sort_tabs()
     b.news.push(.Tabs)
 }

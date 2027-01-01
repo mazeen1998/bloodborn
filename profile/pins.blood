@@ -246,6 +246,7 @@ fn Browser.let_go(mut b: Browser, t: u64) {
 /// Those with a place at the side stand before all others in the strip, in the order of that, and those of a row together. So the keys go through them as somebody
 /// sees them.
 fn Browser.sort_tabs(mut b: Browser) {
+    if !b.sorts_later { b.tie_groups() }
     if b.sorts_later || !b.tabs.any({ t => t.row != 0 }) && (!b.keeps() || !b.tabs.any({ t => t.home != "" })) { return }
     let places = if b.keeps() { b.places_at_side() } else { [] }
     let ranks: Vec<(u64, u64)> = [(if b.tabs[i].home == "" { std.u64.MAX } else { places.find_index({ p => p.0 == b.tabs[i].space && p.1 == b.tabs[i].home }) ?? std.u64.MAX }, i) for i in 0..b.tabs.len()]
