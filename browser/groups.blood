@@ -60,7 +60,7 @@ pub fn Browser.is_folded(b: Browser, t: u64) -> bool {
 }
 
 /// Whether a tab can be in one.
-priv fn Browser.may_group(b: Browser, t: u64) -> bool { b.tabs[t].agent == 0 && !(b.tabs[t].home != "" && b.keeps()) }
+fn Browser.may_group(b: Browser, t: u64) -> bool { b.tabs[t].agent == 0 && !(b.tabs[t].home != "" && b.keeps()) }
 
 /// Puts the tabs in this order, each by the place that it has now.
 priv fn Browser.put_in_order(mut b: Browser, order: Vec<u64>) {
@@ -113,7 +113,7 @@ pub fn Browser.place_tab(mut b: Browser, id: u32, to: u64, group: u32) needs { M
     b.groups_changed()
 }
 
-priv fn Browser.groups_changed(mut b: Browser) needs { std.sys.Clock } {
+fn Browser.groups_changed(mut b: Browser) needs { std.sys.Clock } {
     b.sort_tabs()
     b.save_soon()
     b.news.push(.Tabs)
