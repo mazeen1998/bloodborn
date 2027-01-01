@@ -752,8 +752,8 @@ priv fn interface_told(news: [str], answers: [(str, str)], places: [(f32, f32)],
         if i > said && i - said - 1 < keys.len() {
             if i == said + 1 { p.hear(.Focused(true), now) }
             let c = keys[i - said - 1]
-            let mods = match c { '©' => COMMAND, '↵' => page.CONTROL, '⇐' => page.SHIFT, _ => 0u8 }
-            let key = match c { '©' => "c", '⇐' => "ArrowLeft", '\n' | '↵' => "Enter", '\t' => "Tab", '\u{1b}' => "Escape", '⌦' => "Delete", '⌫' => "Backspace", '↓' => "ArrowDown", '↑' => "ArrowUp", '→' => "ArrowRight", '←' => "ArrowLeft", '☰' => "ContextMenu", '⇤' => "Home", '⇥' => "End", '⇞' => "PageUp", '⇟' => "PageDown", _ => std.text.from_scalar(c) }
+            let mods = match c { '©' => COMMAND, '↵' | '␣' => page.CONTROL, '⇐' => page.SHIFT, _ => 0u8 }
+            let key = match c { '©' => "c", '⇐' => "ArrowLeft", '\n' | '↵' => "Enter", '␣' => " ", '\t' => "Tab", '\u{1b}' => "Escape", '⌦' => "Delete", '⌫' => "Backspace", '↓' => "ArrowDown", '↑' => "ArrowUp", '→' => "ArrowRight", '←' => "ArrowLeft", '☰' => "ContextMenu", '⇤' => "Home", '⇥' => "End", '⇞' => "PageUp", '⇟' => "PageDown", _ => std.text.from_scalar(c) }
             for on in [false, true] {
                 if c == '⇆' { p.hear(.Focused(on), now) }
                 else if c == '⌕' { if !on { p.hear(.Told { id: 0, text: "{\"name\":\"find\",\"data\":\"old words\"}" }, now) } }
@@ -1693,6 +1693,16 @@ test "a click on the name of a group folds it, a tab goes into it with the mouse
     assert wrong == "" && here.contains("T2, in the group Work")
     let (asked, wrong, _) = interface_told(news, [], [], 1000.0, "→\n")
     assert wrong == "" && asked.any({ x => x.contains("\"ui.fold_group\"") })
+}
+
+test "the menu of a group saves it for later, and the keys choose several tabs and close them" {
+    let bunches = "{\"name\":\"bunches\",\"data\":${describe_bunches([hemo.LaterGroup { id: 4, name: "Trip", pages: [("https://a.example/", "A")] }], ["a.example"], [(7u32, "Maps")], true)}}"
+    // From its end: to close it, to take it apart, to move it, to let it sleep.
+    let (asked, wrong, _) = interface_told([grouped(false), bunches], [], [(255.0, 20.0)], 1000.0, "xx⇥↑↑↑↑\n", 0, .None, 2)
+    assert wrong == "" && asked.any({ x => x.contains("\"ui.save_group\",\"params\":{\"group\":5}") })
+    let keys = "{\"name\":\"onward\",\"data\":false}"
+    let (asked, wrong, _) = interface_told([grouped(false), keys.clone(), keys], [], [], 1000.0, "→→␣⌦")
+    assert wrong == "" && [n for n in 1..=3u32 if asked.any({ x => x.contains("\"ui.close\"") && x.contains("\"tab\":$n") })] == [1, 2]
 }
 
 test "a click on a cross that is still on its way closes that tab, and brings no other to the front" {

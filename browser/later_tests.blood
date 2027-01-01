@@ -1,0 +1,158 @@
+/// Groups that wait, websites that have one of their own, and several tabs at once, as somebody in front of a window has them.
+namespace hemo
+
+/// The tabs of a window with the name of the group behind each, a star at the one that shows, and in brackets those that are folded away.
+priv fn names_as_text(b: Browser, window: u32) -> str {
+    let out: Vec<str> = []
+    for id in b.strip(window) {
+        let t = b.tab(id) ?? continue
+        let group = if b.groups.find_index({ g => g.id == b.tabs[t].group }) is .Some(k) { ".${b.groups[k].name}" } else { "" }
+        let name = "${if id == b.active_in(window) { "*" } else { "" }}${if b.tabs[t].url == "about:blank" { "new" } else { name_of("", b.tabs[t].url) }}$group"
+        out.push(if b.is_folded(t) { "($name)" } else { name })
+    }
+    std.text.join(out, " ")
+}
+
+/// Sends a tab to this page, and has it come.
+priv fn Browser.comes_to(mut b: Browser, id: u32, address: str) needs { Machine } {
+    let _ = b.arrived(id, address, page.Head { id: 0, url: address.clone(), redirected: false, status: 200, status_text: "", headers: [], visibility: .Basic })
+}
+
+test "the files of groups that wait and of websites with one are read as they were written, and what is broken in them is left out" {
+    let all = later_in("https://z.example/ of none\n= sky 0 Two  words\nhttps://a.example/x  A page \nnope\n= red 0 no\nhttps://b.example/ b\n= moss 2 \n= plum 3 Third\nhttps://c.example/\n=\n= sky\n")
+    assert [(g.name.clone(), g.colour.clone(), g.space, g.pages.len()) for g in all] == [("Two words", "sky", 0u32, 1u64), ("Third", "plum", 3, 1)]
+    assert all[0].pages[0] == ("https://a.example/x", "A page") && all[0].id != all[1].id
+    assert text_of_later(all) == "= sky 0 Two words\nhttps://a.example/x A page\n= plum 3 Third\nhttps://c.example/ \n" && text_of_later(later_in(text_of_later(all))) == text_of_later(all)
+    let sites = group_sites_in("a.example sky My news\nx\na.example moss Again\nb.example red no\nc.example sea C\n")
+    assert text_of_group_sites(sites) == "a.example sky My news\nc.example sea C\n"
+    assert group_site("https://www.a.example/x") == "a.example" && group_site("http://mail.a.example/") == "mail.a.example" && group_site("about:blank") == "" && group_site("file:///a") == ""
+}
+
+test "a group waits out of sight until somebody opens it again, also the next time, and one that was deleted can come back" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        with_lab(true) { mut b =>
+            let ids = [b.pretend_tab("https://$n.example/$n").0 for n in ["one", "two", "three", "four"]]
+            let window = b.front()
+            b.select(ids[0])
+            let _ = b.group_tab(ids[1])
+            let _ = b.group_tab(ids[2], 1)
+            b.change_group(1, "My work", "honey")
+            assert b.save_for_later(9) == 0 && b.save_for_later(1) == 1 && names_as_text(b, window) == "*one four"
+            b.let_keep()
+            b.later = []
+            b.recall_later()
+            assert [(g.name.clone(), g.colour.clone()) for g in b.later_groups()] == [("My work", "honey")] && [p.0.clone() for p in b.later_groups()[0].pages] == ["https://two.example/two", "https://three.example/three"]
+            assert !b.open_later(9, window) && b.open_later(1, window) && b.later_groups().is_empty()
+            assert names_as_text(b, window) == "one four *two.My work three.My work" && b.groups_of(window)[0].colour == "honey"
+            // The one that doesn't show hasn't loaded.
+            assert b.tabs.count({ t => t.is_asleep }) == 1
+            let id = b.save_for_later(b.groups_of(window)[0].id)
+            b.drop_later(id)
+            assert b.later_groups().is_empty()
+            b.bring_later()
+            b.bring_later()
+            assert b.later_groups().len() == 1
+            // A window whose tabs all go has an empty one meanwhile.
+            let g = b.group_tabs(ids)
+            b.change_group(g, "All", "")
+            let all = b.save_for_later(g)
+            assert all != 0 && all != id && names_as_text(b, window) == "*new"
+            assert b.open_later(all, window) && names_as_text(b, window) == "*one.All four.All"
+            // A private window keeps nothing.
+            b.options.private_of = "/x"
+            assert b.save_for_later(b.groups_of(window)[0].id) == 0 && names_as_text(b, window) == "*one.All four.All"
+            b.options.private_of = ""
+        }
+    } }
+}
+
+test "the pages of a website go into its group, whatever that is called by now, and no longer once somebody says so" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        with_lab(true) { mut b =>
+            let ids = [b.pretend_tab(a).0 for a in ["https://www.a.example/one", "https://b.example/two", "https://a.example/three"]]
+            let window = b.front()
+            b.select(ids[0])
+            b.group_site_here(ids[0], true)
+            assert names_as_text(b, window) == "*one.a.example three.a.example two" && b.sites_with_groups() == ["a.example"]
+            let (next, _) = b.pretend_tab("https://c.example/four")
+            b.comes_to(next, "https://a.example/five")
+            assert names_as_text(b, window) == "one.a.example three.a.example *five.a.example two"
+            // Whoever takes one out has it stay out as long as it is on this website.
+            b.ungroup(next)
+            b.comes_to(next, "https://a.example/six")
+            assert names_as_text(b, window) == "one.a.example three.a.example *six two"
+            // The group has another name, and then is gone: the next page makes it again.
+            let g = b.groups_of(window)[0].id
+            b.change_group(g, "News", "plum")
+            b.split_group(g)
+            b.let_keep()
+            b.group_sites = []
+            b.recall_later()
+            let (last, _) = b.pretend_tab("https://c.example/seven")
+            b.comes_to(last, "https://www.a.example/eight")
+            assert names_as_text(b, window).contains("*eight.News") && b.groups_of(window)[0].colour == "plum"
+            b.group_site_here(last, false)
+            assert b.sites_with_groups().is_empty()
+            let (other, _) = b.pretend_tab("https://c.example/nine")
+            b.comes_to(other, "https://a.example/ten")
+            assert b.tabs[b.tab(other) ?? 0].group == 0
+        }
+    } }
+}
+
+test "several tabs go into a group, to another place, and to another window at once, and a whole group stays one" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        with_lab(true) { mut b =>
+            let ids = [b.pretend_tab("https://$n.example/$n").0 for n in ["one", "two", "three", "four", "five", "six"]]
+            let window = b.front()
+            b.select(ids[0])
+            let g = b.group_tabs([ids[4], ids[1], 99])
+            b.change_group(g, "G", "")
+            assert g != 0 && names_as_text(b, window) == "*one two.G five.G three four six"
+            b.gather_tabs([ids[0], ids[3]], ids[3])
+            assert names_as_text(b, window) == "two.G five.G three *one four six"
+            b.gather_tabs([ids[1], ids[3], ids[5]], ids[3])
+            assert names_as_text(b, window) == "five.G three *one two four six"
+            b.gather_tabs([ids[2], ids[4]], ids[4])
+            assert names_as_text(b, window) == "three.G five.G *one two four six"
+            // Both of the group go, so there it is a group again.
+            b.move_tabs([ids[2], ids[4]])
+            let other = b.front()
+            assert other != window && names_as_text(b, window) == "*one two four six" && names_as_text(b, other) == "*three.G five.G" && b.other_windows(other).len() == 1
+            b.move_tabs([ids[4], ids[0]], window)
+            assert names_as_text(b, other) == "*three.G" && names_as_text(b, window) == "*one two four six five"
+            b.move_tabs([ids[0], ids[5]], other)
+            assert names_as_text(b, other) == "three.G *one six" && names_as_text(b, window).contains("two four five".replace("two", if b.active_in(window) == ids[1] { "*two" } else { "two" }))
+            // All of a window have one already, and nobody goes to one that isn't there.
+            let windows = b.windows()
+            b.move_tabs([ids[0], ids[2], ids[5]])
+            b.move_tabs([ids[0]], 999)
+            b.move_tabs([])
+            assert b.windows() == windows && names_as_text(b, other) == "three.G *one six"
+        }
+    } }
+}
+
+test "a group goes to another space as one, also where the sign-ins are others" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        for is_apart in [false, true] {
+            with_lab(true) { mut b =>
+                b.show_side(true)
+                let ids = [b.pretend_tab("https://$n.example/$n").0 for n in ["one", "two", "three"]]
+                let window = b.front()
+                b.select(ids[0])
+                b.add_space(window, "Work", "sky", is_apart)
+                let space = b.space_of(window)
+                b.go_to_space(window, 0)
+                let g = b.group_tabs([ids[0], ids[1]])
+                b.change_group(g, "G", "")
+                b.tabs_to_space([ids[0], ids[1]], 77)
+                assert names_as_text(b, window) == "*one.G two.G three"
+                b.tabs_to_space([ids[0], ids[1]], space)
+                assert space != 0 && names_as_text(b, window) == "*three"
+                b.go_to_space(window, space)
+                assert names_as_text(b, window).contains("one.G ") && names_as_text(b, window).contains("two.G")
+            }
+        }
+    } }
+}

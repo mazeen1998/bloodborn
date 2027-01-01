@@ -21,15 +21,15 @@ pub struct GroupSite {
     pub colour: str
 }
 
-priv const MOST_LATER: u64 = 500
-priv const MOST_SITES: u64 = 500
+priv const MOST_SAVED_GROUPS: u64 = 500
+priv const MOST_GROUP_SITES: u64 = 500
 
 fn later_in(text: str) -> Vec<LaterGroup> {
     let (out, is_known): (Vec<LaterGroup>, bool) = ([], false)
     for line in text.lines() {
         if line.starts_with("= ") {
             let words = line.split_whitespace()
-            is_known = words.len() > 2 && is_group_colour(words[1]) && out.len() < MOST_LATER
+            is_known = words.len() > 2 && is_group_colour(words[1]) && out.len() < MOST_SAVED_GROUPS
             if is_known { out.push(LaterGroup { id: out.len().to_u32() + 1, colour: words[1].clone(), space: (std.num.parse_u64(words[2]) ?? 0).to_u32(), name: group_name(std.text.join(words.slice(3, words.len()), " ")) }) }
             continue
         }
@@ -55,7 +55,7 @@ fn group_sites_in(text: str) -> Vec<GroupSite> {
     let out: Vec<GroupSite> = []
     for line in text.lines() {
         let words = line.split_whitespace()
-        if words.len() < 3 || !is_group_colour(words[1]) || out.len() == MOST_SITES || out.any({ x => x.site == words[0] }) { continue }
+        if words.len() < 3 || !is_group_colour(words[1]) || out.len() == MOST_GROUP_SITES || out.any({ x => x.site == words[0] }) { continue }
         out.push(GroupSite { site: words[0].clone(), colour: words[1].clone(), name: group_name(std.text.join(words.slice(2, words.len()), " ")) })
     }
     out
@@ -109,7 +109,7 @@ pub fn Browser.save_for_later(mut b: Browser, group: u32) -> u32 needs { Machine
         if p.at < p.visits.len() && can_star(p.visits[p.at].0) { pages.push((p.visits[p.at].0.clone(), one_line(cut(p.visits[p.at].1, MAX_TITLE)))) }
     }
     if pages.is_empty() { return 0 }
-    if b.later.len() >= MOST_LATER { b.news.push(.Notice("There are $MOST_LATER saved groups already")); return 0 }
+    if b.later.len() >= MOST_SAVED_GROUPS { b.news.push(.Notice("There are $MOST_SAVED_GROUPS saved groups already")); return 0 }
     let id = 1u32
     for g in b.later { id = std.num.max(id, g.id + 1) }
     b.later.push(LaterGroup { id, name: b.groups[k].name.clone(), colour: b.groups[k].colour.clone(), space, pages })
@@ -162,7 +162,7 @@ pub fn Browser.group_site_here(mut b: Browser, tab: u32, on: bool) needs { Machi
     let site = group_site(b.tabs[t].url)
     if site == "" || !b.keeps_groups() { return }
     b.group_sites.retain({ x => x.site != site })
-    if !on || b.group_sites.len() >= MOST_SITES { return b.write_group_sites() }
+    if !on || b.group_sites.len() >= MOST_GROUP_SITES { return b.write_group_sites() }
     if b.tabs[t].group == 0 {
         let g = b.group_tab(tab)
         if g == 0 { return b.write_group_sites() }
@@ -216,6 +216,11 @@ priv fn Browser.whole_groups(b: Browser, all: Vec<u32>) -> Vec<(u32, u32)> {
     [(t.id, t.group) for t in b.tabs if t.group != 0 && all.contains(t.id) && !b.tabs.any({ x => x.group == t.group && !all.contains(x.id) })]
 }
 
+/// One that stays shows in the place of one that is about to go, so none of those wakes up on the way.
+priv fn Browser.show_another(mut b: Browser, window: u32, going: Vec<u32>) needs { Machine } {
+    if going.contains(b.active_in(window)) && b.strip(window).find_index({ x => !going.contains(x) }) is .Some(k) { b.bring_up(b.strip(window)[k]) }
+}
+
 /// Puts several tabs into a new group, or into this one. Answers which one that is.
 pub fn Browser.group_tabs(mut b: Browser, all: Vec<u32>, into: u32 = 0) -> u32 needs { Machine } {
     let group = into
@@ -259,6 +264,7 @@ pub fn Browser.move_tabs(mut b: Browser, all: Vec<u32>, to: u32 = 0) needs { Mac
         b.fronts[k].is_apart = true
     } else if !b.other_windows(from).any({ x => x.0 == to }) { return }
     let shown = b.active_in(from)
+    b.show_another(from, some)
     for id in some { let _ = b.carry_over(id, window, MAX_TABS) }
     for (id, g) in whole { if b.tab(id) is .Some(t) { b.tabs[t].group = g } }
     b.groups_changed()
@@ -272,6 +278,7 @@ pub fn Browser.tabs_to_space(mut b: Browser, all: Vec<u32>, space: u32) needs { 
     let some = b.in_strip_order(all)
     let whole = b.whole_groups(some)
     let now: Vec<(u32, u32)> = []
+    if !some.is_empty() { b.show_another(b.tabs[b.tab(some[0]) ?? 0].window, some) }
     for id in some {
         b.move_to_space(id, space)
         // With other sign-ins it is another tab there, the last one that was opened.
