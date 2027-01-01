@@ -15,6 +15,7 @@ Bloodborn is built on [Hemoglobin](https://github.com/G-man3207/Hemoglobin) 0.9.
   - *Put a whole group to sleep* to free its memory, or *move it* to another window or space. Both are in the same menu.
   - *Choose several tabs* with Ctrl+click, or a stretch of them with Shift+click. Then group, move, drag or close them together.
   - *Give a website its own group*: right-click a tab and choose "Always group". From then on its pages open in that group.
+- **Tabs that you don't look at give their memory back sooner.** With less than half of the computer's memory left, a tab sleeps after an hour; with little left, after ten minutes. It loads again once you look at it. Tabs that play something, may notify you or hold what you wrote stay awake.
 - **A name, a logo, a command and folders of its own**, so that it can live beside Hemoglobin. The command is `bloodborn`, and what it keeps for you is in `~/.local/share/bloodborn`.
 - **Updates come from this repository**, signed with keys of this project.
 - **"Open in Firefox"**, or whatever other browsers you have, is in the menu of a page and of a tab. Use it where a website turns Bloodborn away, and for films with copy protection, as at Netflix.

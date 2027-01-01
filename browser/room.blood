@@ -5,26 +5,30 @@ namespace hemo
 /// We look that often, and more often while memory is short. A tab that somebody looked at stays at least so long.
 const LOOKS_EVERY: u64 = 10 * SECOND
 const STAYS_FRESH: u64 = 600 * SECOND
+/// While there is enough, but less than half, one that nobody looked at for so long sleeps.
+const LONG_UNSEEN: u64 = 3600 * SECOND
 
-/// Whether programs may soon get none any more.
-fn memory_is_short() -> bool needs { std.sys.Fs, Win32, Paper } {
+/// 2 if programs may soon get none any more, 1 if less than half is left, and otherwise 0.
+fn need_for_room() -> u32 needs { std.sys.Fs, Win32, Paper } {
     if std.os.target() is .Windows {
         // `MEMORYSTATUSEX`: its size, then the memory of the computer, and as the fifth what Windows can still promise. Once that is nothing, whoever asks next gets none, be it a page or the
         // browser: nobody is ended there to make room for others.
         let about: Vec<u64> = [64, 0, 0, 0, 0, 0, 0, 0]
-        return Win32.GlobalMemoryStatusEx(mut about) != 0 && about[4] < std.num.min(about[1] / 10, 1 << 30)
+        if Win32.GlobalMemoryStatusEx(mut about) == 0 { return 0 }
+        return if about[4] < std.num.min(about[1] / 10, 1 << 30) { 2 } else if about[2] < about[1] / 2 { 1 } else { 0 }
     }
     if std.os.target() is .MacOs {
         // What Activity Monitor shows as green, yellow and red: 1, 2 and 4. With yellow macOS still helps itself: it packs memory together and puts it on the disk.
         let (level, bytes) = ([0u32], 4u64)
-        return Paper.sysctlbyname(c"kern.memorystatus_vm_pressure_level", mut level, mut bytes, 0, 0) == 0 && level[0] >= 4
+        if Paper.sysctlbyname(c"kern.memorystatus_vm_pressure_level", mut level, mut bytes, 0, 0) != 0 { return 0 }
+        return if level[0] >= 4 { 2 } else if level[0] >= 2 { 1 } else { 0 }
     }
-    std.os.target() is .Linux && is_short(std.sys.Fs.read_text("/proc/meminfo") ?? "", std.sys.Fs.read_text("/proc/pressure/memory") ?? "")
+    if std.os.target() is .Linux { need_by_linux(std.sys.Fs.read_text("/proc/meminfo") ?? "", std.sys.Fs.read_text("/proc/pressure/memory") ?? "") } else { 0 }
 }
 
-/// By what Linux says of it: https://docs.kernel.org/accounting/psi.html. Less is left than a tenth, or than 1 GB, what can still be swapped out included. Or nothing goes on for a
-/// tenth of the time, as everybody waits for memory.
-priv fn is_short(memory: str, pressure: str) -> bool {
+/// By what Linux says of it: https://docs.kernel.org/accounting/psi.html. It is short once less is left than a fifth, or than 3 GB, what can still be swapped out included: with
+/// 1 GB a desktop already stutters. Or nothing goes on for a tenth of the time, as everybody waits for memory.
+priv fn need_by_linux(memory: str, pressure: str) -> u32 {
     let of: Map<str, u64> = Map.new()
     for line in memory.lines() {
         let words = [x.clone() for x in line.split(" ") if x != ""]
@@ -33,12 +37,12 @@ priv fn is_short(memory: str, pressure: str) -> bool {
     let (all, left) = (of.get_cloned("MemTotal:") ?? 0, (of.get_cloned("MemAvailable:") ?? 0) + (of.get_cloned("SwapFree:") ?? 0))
     let waits = 0.0
     for line in pressure.lines() { if line.starts_with("full avg10=") { waits = std.num.parse_f64(line[11..].clone().split(" ")[0]) ?? 0.0 } }
-    all > 0 && left < std.num.min(all / 10, 1 << 20) || waits >= 10.0
+    if all > 0 && left < std.num.min(all / 5, 3 << 20) || waits >= 10.0 { 2 } else if all > 0 && left < all / 2 { 1 } else { 0 }
 }
 
 fn Browser.look_for_room(mut b: Browser, now: u64) needs { Machine } {
     if b.looks_at > now { return }
-    let made = memory_is_short() && b.make_room(now)
+    let made = match need_for_room() { 2 => b.make_room(now), 1 => b.oldest_sleeps(now, LONG_UNSEEN), _ => false }
     b.looks_at = if made { now + SECOND } else if b.options.window && b.tabs.len() > 1 { now + LOOKS_EVERY } else { std.u64.MAX }
 }
 
@@ -46,13 +50,21 @@ fn Browser.look_for_room(mut b: Browser, now: u64) needs { Machine } {
 fn Browser.make_room(mut b: Browser, now: u64) -> bool needs { Machine } {
     let rests = [p.number for p in b.pages if p.role is .Resting(_)]
     for n in rests { b.drop_page(n) }
+    b.oldest_sleeps(now, STAYS_FRESH) || !rests.is_empty()
+}
+
+/// The tab that nobody looked at for the longest time sleeps, if that is `unseen` long and nobody would miss it. Answers whether there was one.
+fn Browser.oldest_sleeps(mut b: Browser, now: u64, unseen: u64) -> bool needs { Machine } {
     let first: Option<(u64, u32)> = .None
     for t in 0..b.tabs.len() {
-        let at = if b.page(b.tabs[t].live) is .Some(i) { b.pages[i].left_at } else { continue }
-        if at + STAYS_FRESH <= now && !(first is .Some((least, _)) && least <= at) && b.may_sleep(t) { first = .Some((at, b.tabs[t].id)) }
+        let i = b.page(b.tabs[t].live) ?? continue
+        // One that opened behind the others waits to be seen from now on.
+        if b.pages[i].left_at == 0 { b.pages[i].left_at = now }
+        let at = b.pages[i].left_at
+        if at + unseen <= now && !(first is .Some((least, _)) && least <= at) && b.may_sleep(t) { first = .Some((at, b.tabs[t].id)) }
     }
     if first is .Some((_, id)) { b.let_sleep(id) }
-    first.is_some() || !rests.is_empty()
+    first.is_some()
 }
 
 /// Whether nobody misses the page of a tab before they look at it again: nothing is heard there or on its way, it can't call for the user, they have written nothing, no agent is

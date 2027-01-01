@@ -136,6 +136,8 @@ svg { display: block; flex: none; fill: none; stroke: currentColor; stroke-width
 /* `--most`: while somebody closes one after the other, the next cross comes to where the mouse is. */
 .tab { position: relative; display: flex; align-items: center; gap: 8px; flex: 0 1 auto; width: var(--most, 224px); min-width: 38px; height: 31px; padding: 0 6px 0 10px;
     border-radius: var(--corner) var(--corner) 0 0; color: var(--soft); container-type: inline-size; }
+/* On top some letters stay, and the row scrolls once all have got as narrow as that. */
+html:not(.side) #tabs > .tab { min-width: 92px; }
 .tab:not([aria-selected=true]) + .tab:not([aria-selected=true])::before { content: ''; position: absolute; left: -2px; top: 8px; width: 1px; height: 15px;
     background: var(--press); }
 /* The name of a group of tabs stands before the first of them, and its colour below all of them. Folded away it says how many there are. */
@@ -177,6 +179,11 @@ svg { display: block; flex: none; fill: none; stroke: currentColor; stroke-width
 .tab button { width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: var(--corner-s); color: var(--soft); visibility: hidden; }
 .tab:hover button, .tab[aria-selected=true] button { visibility: visible; }
 .tab button:hover { background: var(--press); color: var(--ink); }
+/* Where little room is left the letters have it, and not a cross that nobody sees. */
+@container (max-width: 100px) {
+    html:not(.side) #tabs > .tab:not(:hover, [aria-selected=true]) button { display: none; }
+    html:not(.side) #tabs > .tab span { text-overflow: clip; }
+}
 /* There is room for one thing: the picture, or below the mouse the cross. */
 @container (max-width: 60px) {
     .tab span, .tab button, .sounds .sign, .tab.captures :is(.sign, .sound), .tab[aria-selected=true]:hover :is(.sign, .sound, .uses) { display: none; }

@@ -5,10 +5,11 @@ priv fn memory(left: u64, swap: u64) -> str { "MemTotal:        8000000 kB\nMemF
 
 test "when memory is short, as Linux says it" {
     let calm = "some avg10=20.00 avg60=1.00 avg300=0.00 total=9\nfull avg10=9.99 avg60=1.00 avg300=0.00 total=5\n"
-    assert !is_short(memory(900_000, 0), calm) && is_short(memory(700_000, 0), calm) && !is_short(memory(700_000, 500_000), calm)
-    assert is_short(memory(4_000_000, 0), "some avg10=80.00 avg60=1.00 avg300=0.00 total=9\nfull avg10=31.50 avg60=1.00 avg300=0.00 total=5\n")
-    // More than 1 GB is enough for any computer, and one that says nothing has enough.
-    assert !is_short("MemTotal: 64000000 kB\nMemAvailable: 1200000 kB\n", "") && !is_short("", "")
+    assert need_by_linux(memory(1_700_000, 0), calm) == 1 && need_by_linux(memory(1_500_000, 0), calm) == 2 && need_by_linux(memory(1_500_000, 500_000), calm) == 1
+    assert need_by_linux(memory(4_000_000, 0), calm) == 0 && need_by_linux(memory(3_900_000, 0), calm) == 1
+    assert need_by_linux(memory(4_000_000, 0), "some avg10=80.00 avg60=1.00 avg300=0.00 total=9\nfull avg10=31.50 avg60=1.00 avg300=0.00 total=5\n") == 2
+    // With more than 3 GB no computer is short of it, and one that says nothing has enough.
+    assert need_by_linux("MemTotal: 64000000 kB\nMemAvailable: 3200000 kB\n", "") == 1 && need_by_linux("", "") == 0
 }
 
 /// The numbers of the tabs that sleep.
@@ -33,6 +34,25 @@ test "the tab that nobody looked at for the longest time sleeps, and is there ag
             b.select(ids[1])
             b.tick()
             assert asleep_in(b) == [ids[0], ids[2]] && b.tabs[1].going is .Some(g) && g.url == "https://b.example/" && g.how is .To(0) && b.tabs[1].visits[0].scroll_y == 700.0
+        }
+    } }
+}
+
+test "with enough memory only a tab sleeps that nobody looked at for an hour, and one that was never seen has its time first" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        with_lab(true) { mut b =>
+            let ids: Vec<u32> = []
+            for name in ["a", "b", "c"] {
+                let (id, n) = b.pretend_tab("https://$name.example/")
+                b.settle_in(n, name)
+                ids.push(id)
+            }
+            let (one, two) = (b.page(b.tabs[0].live) ?? 0, b.page(b.tabs[1].live) ?? 0)
+            b.pages[one].left_at = 2 * SECOND
+            b.pages[two].left_at = 0
+            assert !b.oldest_sleeps(LONG_UNSEEN + SECOND, LONG_UNSEEN) && asleep_in(b).is_empty()
+            assert b.oldest_sleeps(LONG_UNSEEN + 2 * SECOND, LONG_UNSEEN) && asleep_in(b) == [ids[0]]
+            assert !b.oldest_sleeps(LONG_UNSEEN * 2, LONG_UNSEEN) && b.oldest_sleeps(LONG_UNSEEN * 2 + SECOND, LONG_UNSEEN) && asleep_in(b) == [ids[0], ids[1]]
         }
     } }
 }

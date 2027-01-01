@@ -18,7 +18,7 @@ shareable extern service Paper {
     /// For `Display.give`.
     @target(os: "macos")
     fn sandbox_extension_issue_file(what_for: std.ffi.CStr, path: std.ffi.CStr, flags: u32) -> Option<str> = "sandbox_extension_issue_file"
-    /// For `memory_is_short`.
+    /// For `need_for_room`.
     @target(os: "macos")
     fn sysctlbyname(name: std.ffi.CStr, @ptr mut into: [u32], mut bytes: u64, value: u64, more: u64) -> i32 = "sysctlbyname"
     @target(os: "windows")
