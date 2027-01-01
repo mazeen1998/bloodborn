@@ -3168,7 +3168,7 @@ test "the icon is the logo in every size" {
         let size = all[at].to_u64()
         sizes.push(all[at])
         assert all[at + 1] == all[at]
-        // Round corners, a black middle, and red drops around that.
+        // Round corners, and the spine of the B on the left.
         assert all[at + 2] >> 24 < 128 && all[at + 2 + size / 2 * size + size / 4] == 0xFFDC_1F3A
         at += 2 + size * size
     }
@@ -3178,6 +3178,8 @@ test "the icon is the logo in every size" {
 test "the logo is the one in the brand folder" {
     provide { std.sys.Host } {
         assert std.sys.Fs.read_text("brand/mark.svg")?.contains("d=\"${hemo.MARK}\"")
+        let sides = std.sys.Fs.read_text("brand/icon.svg")?
+        for (color, path) in FACETS { assert sides.contains("fill=\"#${std.text.fmt_hex_u64((color >> 8).to_u64(), 6)}\" d=\"$path\"") }
         let logo = std.sys.Fs.read_text("brand/logo.svg")?.replace(" fill=\"#dc1f3a\"", "")
         let from = logo.find("<path") ?? 0
         assert INTERFACE.contains(logo[from..logo.find("</svg>") ?? 0].trim())

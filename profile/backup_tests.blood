@@ -8,30 +8,40 @@ test "a backup is a text with parts, whatever stands in them" {
     assert backup_parts("").is_none() && backup_parts("# Bookmarks\n== quiet\n off\n").is_none() && backup_parts("$BACKUP_HEAD\n lost\n") == .Some([])
 }
 
-test "bookmarks, groups, spaces and settings come back from a backup, and nothing goes that was there" {
+/// What a browser with a bit of everything saves.
+fn a_backup() -> str needs { Machine, std.sys.Env.TestControl, std.tasks.Tasks } {
+    let text = ""
+    with_lab(true) { mut b =>
+        let ids = [b.pretend_tab("https://$n.example/").0 for n in ["one", "two", "three"]]
+        let (trip, space) = (b.group_tab(ids[1]), b.new_space("Work", "sand", false))
+        b.change_group(trip, "Trip", "honey")
+        b.later = [LaterGroup { id: 1, name: "Waits", colour: "sky", space, pages: [("https://w.example/", "W")] }]
+        b.profile.stars = ["[Work]", "https://pin.example/ Pin", "[Bookmarks]", "https://s.example/ S"]
+        b.save_stars()
+        b.search_with("https://find.example/?q=%s")
+        b.set_quiet(false)
+        b.save_backup("2027-01-02")
+        let d = b.downloads[b.downloads.len() - 1].path.clone()
+        assert d.ends_with("Bloodborn backup 2027-01-02.txt")
+        text = std.sys.Fs.read_text(d) ?? ""
+        // In the same browser all of it is there.
+        assert b.bring_backup(text).starts_with("New bookmarks: 0. New saved groups: 0. The settings")
+    }
+    text
+}
+
+test "a backup has the bookmarks, the groups and the open tabs, and nothing of it comes twice" {
     provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
-        let text = ""
-        with_lab(true) { mut b =>
-            let ids = [b.pretend_tab("https://$n.example/").0 for n in ["one", "two", "three"]]
-            let (trip, space) = (b.group_tab(ids[1]), b.new_space("Work", "sand", false))
-            b.change_group(trip, "Trip", "honey")
-            b.later = [LaterGroup { id: 1, name: "Waits", colour: "sky", space, pages: [("https://w.example/", "W")] }]
-            b.profile.stars = ["[Work]", "https://pin.example/ Pin", "[Bookmarks]", "https://s.example/ S"]
-            b.save_stars()
-            b.search_with("https://find.example/?q=%s")
-            b.set_quiet(false)
-            b.save_backup("2027-01-02")
-            let d = b.downloads[b.downloads.len() - 1].path.clone()
-            assert d.ends_with("Bloodborn backup 2027-01-02.txt")
-            text = std.sys.Fs.read_text(d) ?? ""
-            // In the same browser all of it is there.
-            assert b.bring_backup(text).starts_with("New bookmarks: 0. New saved groups: 0. The settings")
-        }
+        let text = a_backup()
         assert text.contains("= honey 0 Trip\n https://two.example/") && text.contains("Open tabs 2027-01-02\n https://one.example/")
-        // Another computer, which is new.
-        let (first, second) = (text.clone(), text.clone())
+    } }
+}
+
+test "a backup fills a browser that is new" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        let text = a_backup()
         with_lab(true) { mut b =>
-            let said = b.bring_backup(first)
+            let said = b.bring_backup(text)
             assert "$said" == "New bookmarks: 2. New saved groups: 3. New spaces: 1. The settings come back when you start Bloodborn the next time."
             assert b.profile.stars.contains("https://pin.example/ Pin") && b.profile.stars.contains("[Work]")
             let work = [s.id for s in b.profile.spaces if s.name == "Work"]
@@ -42,16 +52,25 @@ test "bookmarks, groups, spaces and settings come back from a backup, and nothin
             let p = Profile.open("test", "")
             assert p.search == "https://find.example/?q=%s" && !p.quiet.is_on && (std.sys.Fs.read_text("${b.profile.folder}/restore") ?? "gone") == "gone"
         }
-        // One with things of its own keeps them.
+    } }
+}
+
+test "a backup takes nothing away that was there" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        let text = a_backup()
         with_lab(true) { mut b =>
             b.profile.stars = ["https://s.example/ My own name", "https://mine.example/ Mine"]
             b.save_stars()
             b.later = [LaterGroup { id: 4, name: "Mine", pages: [("https://mine.example/", "")] }]
-            assert b.bring_backup(second).starts_with("New bookmarks: 1. New saved groups: 3.")
+            assert b.bring_backup(text).starts_with("New bookmarks: 1. New saved groups: 3.")
             assert b.profile.stars.contains("https://s.example/ My own name") && b.profile.stars.contains("https://mine.example/ Mine") && b.later[0].name == "Mine" && b.later[1].id == 5
             assert b.bring_backup("[x]").contains("no backup")
         }
-        // Nothing else of the profile can come from such a file.
+    } }
+}
+
+test "nothing else of the profile comes from a backup" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
         with_lab(true) { mut b =>
             let folder = b.profile.folder.clone()
             std.sys.Fs.write_atomic("$folder/restore", std.bytes.of_str(backup_text("x", [("quiet", "off\n"), ("cookies", "x\n"), ("../out", "x\n")]))) ?? ()

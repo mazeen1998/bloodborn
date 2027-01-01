@@ -3889,6 +3889,16 @@ priv fn Shell.let_paint(mut s: Shell, d: Desktop, mut b: hemo.Browser) {
     }
 }
 
+/// The sides of the B in `brand/icon.svg`, 512 wide and high, each with its colour.
+priv const FACETS: [(u32, str); 6] = [
+    (0xB016_2EFF, "M69 445.2L132.8 80L194.4 104.2L212 113L183.4 337.4Z"),
+    (0xDC1F_3AFF, "M69 445.2L132.8 80L194.4 104.2L152.6 355Z"),
+    (0xDC1F_3AFF, "M97.6 66.8L330.8 66.8L443 139.4L297.8 262.6L245 234L339.6 152.6L297.8 126.2L132.8 121.8Z"),
+    (0xFF4A_52FF, "M97.6 66.8L330.8 66.8L443 139.4L339.6 152.6L297.8 126.2L132.8 121.8Z"),
+    (0xDC1F_3AFF, "M245 234L297.8 234L434.2 324.2L282.4 445.2L69 445.2L152.6 383.6L256 385.8L333 328.6L251.6 278Z"),
+    (0xB016_2EFF, "M434.2 324.2L282.4 445.2L69 445.2L152.6 383.6L256 385.8L333 328.6Z"),
+]
+
 /// `brand/icon.svg` in the sizes that task bars and window lists use, as `Display.set_icon` wants it.
 priv fn icon() -> Vec<u32> {
     let out: Vec<u32> = []
@@ -3897,9 +3907,7 @@ priv fn icon() -> Vec<u32> {
         let k = size.to_f32() / 512.0
         c.transform(paint.Matrix { a: k, d: k, ..paint.IDENTITY })
         c.fill_rounded(paint.Rect { x: 0.0, y: 0.0, w: 512.0, h: 512.0 }, paint.Radii { x: [112.0; 4], y: [112.0; 4] }, .Color(css.Color { rgba: 0x0E0E_0EFF }))
-        // The mark with some room around it.
-        c.transform(paint.Matrix { a: 0.78125, d: 0.78125, e: 56.0, f: 56.0, ..paint.IDENTITY })
-        c.fill_path(paint.path_data(hemo.MARK), .NonZero, .Color(css.Color { rgba: 0xDC1F_3AFF }))
+        for (color, path) in FACETS { c.fill_path(paint.path_data(path), .NonZero, .Color(css.Color { rgba: color })) }
         out.append_move([size, size])
         // Only the round corners let something through, and they are black.
         out.append_move([if x >> 24 == 255 { x } else { x & 0xFF00_0000 | 0x0E_0E0E } for x in c.bitmap.pixels])

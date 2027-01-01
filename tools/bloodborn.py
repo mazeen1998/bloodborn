@@ -14,7 +14,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 OURS = 'https://github.com/mazeen1998/bloodborn'
-VERSION = '0.1.1'
+VERSION = '0.1.2'
 RELEASE_KEYS = ('56ea22283a31ece6b75e7e84d865870ba03601a0a67116cfa97c91fb3debab7b', 'f2f1c9078fb6748903569399a04e67ceacf2743d75ea0bc8d8fb9bc2c7b2d30a')
 
 # Written for Bloodborn: a merge leaves them alone.
@@ -107,7 +107,7 @@ def ours():
     def browser(t):
         t = re.sub(r'(?m)^pub const VERSION: str = ".*"$', f'pub const VERSION: str = "{VERSION}"', t)
         mark = re.search(r' d="([^"]+)"', (HERE / 'brand/mark.svg').read_text())[1]
-        t = re.sub(r'(?m)^/// The four drops of `brand/mark.svg`', '/// The two cells of `brand/mark.svg`', t)
+        t = re.sub(r'(?m)^/// The (?:four drops|two cells) of `brand/mark.svg`', '/// The B of `brand/mark.svg`', t)
         return re.sub(r'(?m)^const MARK: str = ".*"$', lambda _: f'const MARK: str = "{mark}"', t)
     edit('browser/browser.blood', browser)
     # An older version, and ours counts from there.
@@ -124,6 +124,17 @@ def ours():
     logo = (HERE / 'brand/logo.svg').read_text().replace(' fill="#dc1f3a"', '')
     box, paths = re.search(r'viewBox="([^"]+)"', logo)[1], logo[logo.index('<path'):logo.index('</svg>')]
     edit('ui/interface.blood', lambda t: re.sub(r'<symbol id="logo" viewBox="[^"]+">.*?</symbol>', lambda _: f'<symbol id="logo" viewBox="{box}">{paths}</symbol>', t, count=1, flags=re.S))
+    facets = re.findall(r'<path fill="#([0-9a-f]{6})" d="([^"]+)"/>', (HERE / 'brand/icon.svg').read_text())
+
+    def icon(t):
+        t = re.sub(r'(?ms)^/// The (?:sides of the B in|mark of).*?^priv const FACETS: .*?^\]\n\n', '', t)
+        rows = ''.join(f'    (0x{c[:4].upper()}_{c[4:].upper()}FF, "{d}"),\n' for c, d in facets)
+        new = f'/// The sides of the B in `brand/icon.svg`, 512 wide and high, each with its colour.\npriv const FACETS: [(u32, str); {len(facets)}] = [\n{rows}]\n\n'
+        at = t.index('/// `brand/icon.svg` in the sizes that task bars')
+        t = t[:at] + new + t[at:]
+        # Hemoglobin has one mark of one colour there.
+        return re.sub(r"        // The mark with some room around it\.\n.*?\n.*?\n", '        for (color, path) in FACETS { c.fill_path(paint.path_data(path), .NonZero, .Color(css.Color { rgba: color })) }\n', t)
+    edit('ui/shell.blood', icon)
     edit('ui/shell.blood', lambda t: once(t, "        b.look_for_newer()\n        read(", "        b.add_own_plugins()\n        b.look_for_newer()\n        read(", 'ui/shell.blood'))
 
     def pack(t):

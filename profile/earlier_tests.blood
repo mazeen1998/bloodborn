@@ -17,6 +17,7 @@ priv fn Browser.follow_to(mut b: Browser, name: str) -> u32 needs { Machine } {
     let (id, _) = b.pretend_tab(address)
     let t = b.tab(id) ?? return 0
     b.tabs[t].arrive(.Push, address, .None, 1)
+    b.tabs[t].title = name.clone()
     b.tabs[t].visits[b.tabs[t].at].title = name.clone()
     id
 }
