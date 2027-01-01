@@ -37,7 +37,7 @@ test "the tabs that 0.7.2 wrote are read" {
     assert read[0].home == "https://a.example/" && read[0].space == 7 && (read[0].row, read[0].part) == (5, 6000) && read.all({ t => t.from.is_empty() })
 }
 
-test "the tabs that Hemoglobin 0.9.1 wrote are read" {
+test "the tabs that Bloodborn 0.9.1 wrote are read" {
     let was = "0402011268747470733a2f2f612e6578616d706c652f0141000080400001011268747470733a2f2f612e6578616d706c652f070005f02e011268747470733a2f2f622e6578616d706c652f01420000000000010000000005a01f"
     let read = past_in(std.enc.hex_decode_vec(was) ?? []) ?? []
     assert read.len() == 2 && read[0].visits[0].0 == "https://a.example/" && read[0].home == "https://a.example/" && read[0].space == 7 && (read[0].row, read[0].part) == (5, 6000)

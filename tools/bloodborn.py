@@ -111,6 +111,8 @@ def ours():
     edit('browser/browser.blood', browser)
     # An older version, and ours counts from there.
     edit('system/system_fonts_tests.blood', lambda t: t.replace('0.1.0', '0.0.1'))
+    # The name of its folder is five letters longer.
+    edit('agent/session.blood', lambda t: t.replace('safe.len() - 41)', 'safe.len() - 46)'))
     edit('package.blood', lambda t: re.sub(r'(?m)^(    version: )".*"', rf'\1"{VERSION}"', t))
 
     def newer(t):

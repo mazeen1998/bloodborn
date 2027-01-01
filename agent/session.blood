@@ -447,7 +447,7 @@ test "the folder of a session belongs to the user alone" {
         std.sys.Env.TestControl.set("XDG_RUNTIME_DIR", safe)
         assert socket_path("one") == .Some("$safe/bloodborn/one")
         // A name may be long, but not the path of a socket.
-        let deep = "$safe/${"d".repeat(std.os.UNIX_PATH_MAX - safe.len() - 41)}"
+        let deep = "$safe/${"d".repeat(std.os.UNIX_PATH_MAX - safe.len() - 46)}"
         std.sys.Env.TestControl.set("XDG_RUNTIME_DIR", deep)
         let (a, b) = (socket_path("a".repeat(60)) ?? "", socket_path("b".repeat(60)) ?? "")
         assert a != b && a.starts_with(deep) && a.len() <= std.os.UNIX_PATH_MAX

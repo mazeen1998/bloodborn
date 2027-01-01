@@ -27,10 +27,10 @@ struct PastTab {
 priv struct PastTabs { format: u32, list: Vec<PastTab> }
 
 /// Another one when that changes. Then `past_in` also has to read what the version before wrote, or whoever updates loses their tabs.
-/// Bloodborn counts from 1001 on, so that Hemoglobin can go on with 5.
+/// Bloodborn counts from 1001 on, so that Bloodborn can go on with 5.
 priv const PAST_FORMAT: u32 = 1001
 
-/// As Hemoglobin 0.9.1 wrote it.
+/// As Bloodborn 0.9.1 wrote it.
 @derive(bind.Pack)
 priv struct FourthTab { visits: Vec<(str, str, f32)>, at: u64, was_open: bool = false, was_shown: bool = false, home: str = "", space: u32 = 0, from: Vec<net.Initiator> = [], row: u32 = 0, part: u32 = PART }
 
