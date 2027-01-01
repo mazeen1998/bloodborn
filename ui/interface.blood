@@ -141,7 +141,7 @@ svg { display: block; flex: none; fill: none; stroke: currentColor; stroke-width
 /* The name of a group of tabs stands before the first of them, and its colour below all of them. Folded away it says how many there are. */
 .bunch { flex: none; display: flex; align-items: center; gap: 4px; max-width: 150px; height: 23px; margin: 4px 2px 0; padding: 0 8px 0 4px; border-radius: 12px; color: var(--ink); background: color-mix(in srgb, var(--dot) 22%, var(--strip)); }
 .bunch span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.bunch em { font-style: normal; color: var(--soft); }
+.bunch em { font-style: normal; }
 .bunch.bare { padding: 0 4px; }
 .bunch:hover, .bunch.held { background: color-mix(in srgb, var(--dot) 36%, var(--strip)); }
 :where(#tabs) > .in { box-shadow: inset 0 -2px var(--dot); }
@@ -391,6 +391,7 @@ html:not(.side) :is(#sheet, #panes, #bar > #slot, #faves, #here, #lists, #agents
 .side #tabs .part:not(.first, [aria-selected=true])::before { display: block; content: ''; position: absolute; left: 0; top: 8px; width: 1px; height: 16px; background: var(--soft); opacity: 0.3; }
 .side .bunch { width: 100%; max-width: none; height: 28px; margin: 0; padding: 0 8px 0 4px; border-radius: var(--corner); }
 .side .bunch span { flex: 1; }
+.side .bunch span:empty::after { content: 'Group'; }
 .side :where(#tabs) > .in { box-shadow: none; }
 .side .in:not(.part:not(.first)) { padding-left: 20px; }
 .side .tab.shows { background: var(--raised); }
@@ -742,8 +743,8 @@ body:has(#behind:not([hidden])) :is(#plea, #visitor.theirs) { display: none; }
 #sheets { width: 92px; }
 #copies { width: 58px; }
 #count { min-width: 80px; padding: 0 8px; color: var(--soft); text-align: right; }
-#words, #answer, #password, #path, #past, #which, #in-settings, #where, #home-address, #plugin-at, #sheets, #copies, #key-pin, #key-again, #called, #star-name, #star-folder { height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--corner); background: var(--field); outline: 0; }
-#words:focus, #answer:focus, #plugin-files:focus, #password:focus, #sheets:focus, #copies:focus, #path:focus, #past:focus, #which:focus, #in-settings:focus, #where:focus, #home-address:focus, #plugin-at:focus, #key-pin:focus, #key-again:focus, #called:focus, #star-name:focus, #star-folder:focus { border-color: var(--ink); }
+#words, #answer, #password, #path, #past, #which, #in-settings, #where, #home-address, #plugin-at, #sheets, #copies, #key-pin, #key-again, #called, #bunch-name, #star-name, #star-folder { height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--corner); background: var(--field); outline: 0; }
+#words:focus, #answer:focus, #plugin-files:focus, #password:focus, #sheets:focus, #copies:focus, #path:focus, #past:focus, #which:focus, #in-settings:focus, #where:focus, #home-address:focus, #plugin-at:focus, #key-pin:focus, #key-again:focus, #called:focus, #bunch-name:focus, #star-name:focus, #star-folder:focus { border-color: var(--ink); }
 /* It is only there to be read. */
 #message:focus { outline: 0; }
 /* One question at a time: what somebody does themselves comes before what a website wants, and that before what we offer. */

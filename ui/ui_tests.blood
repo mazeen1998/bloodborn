@@ -1666,6 +1666,35 @@ test "a tab above the page goes with the mouse and asks for each place once" {
     }
 }
 
+/// Three tabs, the last two of which are in a group, as the window says it.
+priv fn grouped(shut: bool) -> str {
+    let tabs = [hemo.Tab { id, page: 1, live: 1, url: "https://$id.example/", title: "T$id", session: Map.new(), told: Set.new(), group: if id == 1 { 0 } else { 5 } } for id in 1..=3u32]
+    "{\"name\":\"state\",\"data\":${describe(0, tabs, [], 1, false, false, false, [], "", 0, [], true, false, false, 1.0, false, [hemo.TabGroup { id: 5, name: "Work", colour: "sky", is_shut: shut }])}}"
+}
+
+test "a click on the name of a group folds it, a tab goes into it with the mouse, and the keys reach the name" {
+    let side = "{\"name\":\"side\",\"data\":null}"
+    // The name is behind the first tab: above the page from 234 on, and at the side in the second row, which is lower than the others.
+    let cases: Vec<(bool, bool, Vec<(f32, f32)>, str)> = [
+        (false, false, [(255.0f32, 20.0f32)], "\"ui.fold_group\",\"params\":{\"group\":5,\"on\":true}"), (false, true, [(255.0, 20.0)], "\"ui.fold_group\",\"params\":{\"group\":5,\"on\":false}"),
+        (true, false, [(60.0, 130.0)], "\"ui.fold_group\",\"params\":{\"group\":5,\"on\":true}"),
+        (false, false, [(100.0, 20.0), (230.0, 24.0), (235.0, 24.0)], "\"ui.place\",\"params\":{\"tab\":1,\"to\":0,\"group\":5}"), (true, false, [(60.0, 197.0), (60.0, 140.0), (60.0, 100.0)], "\"ui.place\",\"params\":{\"tab\":3,\"to\":0,\"group\":0}"),
+    ]
+    for (at_side, shut, drag, wanted) in cases {
+        let news: Vec<str> = if at_side { [side.clone(), grouped(shut)] } else { [grouped(shut)] }
+        let (asked, wrong, _) = interface_told(news, [], drag, 1000.0, "", 0)
+        assert wrong == "" && asked.any({ x => x.contains(wanted) })
+    }
+    let keys = "{\"name\":\"onward\",\"data\":false}"
+    let news: Vec<str> = [grouped(false), keys.clone(), keys]
+    let (_, wrong, here) = interface_told(news, [], [], 1000.0, "→")
+    assert wrong == "" && here.contains("Group Work, 2 tabs")
+    let (_, wrong, here) = interface_told(news, [], [], 1000.0, "→→")
+    assert wrong == "" && here.contains("T2, in the group Work")
+    let (asked, wrong, _) = interface_told(news, [], [], 1000.0, "→\n")
+    assert wrong == "" && asked.any({ x => x.contains("\"ui.fold_group\"") })
+}
+
 test "a click on a cross that is still on its way closes that tab, and brings no other to the front" {
     let tabs = [hemo.Tab { id, page: 1, live: 1, url: "https://$id.example/", title: "T$id", session: Map.new(), told: Set.new() } for id in 1..=4u32]
     let state = "{\"name\":\"state\",\"data\":${describe(0, tabs, [], 1, false, false, false, [])}}"

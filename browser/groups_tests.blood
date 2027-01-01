@@ -1,0 +1,150 @@
+/// Groups of tabs, as somebody in front of a window has them.
+namespace hemo
+
+/// The tabs of a window: the letter of the group behind each, a star at the one that shows, and in brackets those that are folded away.
+priv fn groups_as_text(b: Browser, window: u32) -> str {
+    let out: Vec<str> = []
+    for id in b.strip(window) {
+        let t = b.tab(id) ?? continue
+        let name = "${if id == b.active_in(window) { "*" } else { "" }}${if b.tabs[t].url == "about:blank" { "new" } else { name_of("", b.tabs[t].url) }}${match b.tabs[t].group { 0 => "", 1 => ".a", 2 => ".b", _ => ".c" }}"
+        out.push(if b.is_folded(t) { "($name)" } else { name })
+    }
+    std.text.join(out, " ")
+}
+
+test "a tab gets a group, others come to its end, and each goes out of it again" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        for side in [false, true] {
+            with_lab(true) { mut b =>
+                b.show_side(side)
+                let ids = [b.pretend_tab("https://$n.example/$n").0 for n in ["one", "two", "three", "four"]]
+                let window = b.front()
+                b.select(ids[0])
+                assert b.group_tab(ids[1]) == 1 && groups_as_text(b, window) == "*one two.a three four"
+                assert b.group_tab(ids[3], 1) == 1 && groups_as_text(b, window) == "*one two.a four.a three"
+                // Another group has another colour. One from the middle of the first stands behind that.
+                assert b.group_tab(ids[1]) == 2 && groups_as_text(b, window) == "*one four.a two.b three"
+                assert [g.colour for g in b.groups_of(window)] == ["sky", "moss"] && b.group_tab(ids[2], 7) == 0
+                b.change_group(1, "  My\n work ", "plum")
+                b.change_group(2, "x", "no colour")
+                assert [(g.name, g.colour) for g in b.groups_of(window)] == [("My work", "plum"), ("x", "moss")]
+                let _ = b.group_tab(ids[2], 1)
+                b.ungroup(ids[3])
+                assert groups_as_text(b, window) == "*one three.a four two.b"
+                b.split_group(2)
+                assert groups_as_text(b, window) == "*one three.a four two" && b.groups_of(window).len() == 1
+                // What a tab leads to is in its group, and a new tab in none.
+                let _ = b.add_tab(false, 0, ids[2])
+                assert groups_as_text(b, window) == "*one three.a new.a four two"
+                let _ = b.add_tab(false)
+                assert groups_as_text(b, window) == "*one three.a new.a four two new"
+                let _ = b.open_in_group(1)
+                assert groups_as_text(b, window) == "one three.a new.a *new.a four two new"
+            }
+        }
+    } }
+}
+
+test "where a tab comes to stand decides in which group it is, and the keys go past one that is folded away" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        with_lab(true) { mut b =>
+            let ids = [b.pretend_tab("https://$n.example/$n").0 for n in ["one", "two", "three", "four"]]
+            let window = b.front()
+            b.select(ids[0])
+            let _ = b.group_tab(ids[1])
+            let _ = b.group_tab(ids[2], 1)
+            b.move_tab(ids[0], 1)
+            assert groups_as_text(b, window) == "two.a *one.a three.a four"
+            b.move_tab(ids[0], 2)
+            assert groups_as_text(b, window) == "two.a three.a *one.a four"
+            b.move_tab(ids[0], 3)
+            assert groups_as_text(b, window) == "two.a three.a four *one"
+            // With the mouse somebody says which one: behind the last tab of a group is in it, or not.
+            b.place_tab(ids[0], 2, 1)
+            assert groups_as_text(b, window) == "two.a three.a *one.a four"
+            b.place_tab(ids[0], 2, 0)
+            assert groups_as_text(b, window) == "two.a three.a *one four"
+            b.place_tab(ids[0], 0, 9)
+            assert groups_as_text(b, window) == "*one two.a three.a four"
+            b.fold_group(1, true)
+            assert groups_as_text(b, window) == "*one (two.a) (three.a) four"
+            assert b.place_beside(ids[0], false) == .Some(2) && b.place_beside(ids[0], true) == .Some(0) && b.place_beside(ids[3], true) == .Some(1)
+            b.move_tab(ids[0], 2)
+            assert groups_as_text(b, window) == "(two.a) (three.a) *one four"
+            // One that shows is there, whatever its group does.
+            b.select(ids[1])
+            assert groups_as_text(b, window) == "*two.a (three.a) one four"
+        }
+    } }
+}
+
+test "a whole group changes places with a tab or another group" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        with_lab(true) { mut b =>
+            let ids = [b.pretend_tab("https://$n.example/$n").0 for n in ["one", "two", "three", "four", "five"]]
+            let window = b.front()
+            b.select(ids[0])
+            let _ = b.group_tab(ids[1])
+            let _ = b.group_tab(ids[2], 1)
+            let _ = b.group_tab(ids[3])
+            assert groups_as_text(b, window) == "*one two.a three.a four.b five"
+            b.move_group(1, false)
+            assert groups_as_text(b, window) == "*one four.b two.a three.a five"
+            b.move_group(1, false)
+            b.move_group(1, false)
+            assert groups_as_text(b, window) == "*one four.b five two.a three.a"
+            for _ in 0..4 { b.move_group(1, true) }
+            assert groups_as_text(b, window) == "two.a three.a *one four.b five"
+        }
+    } }
+}
+
+test "favourites and pinned tabs are in no group, those of a row are in the same one, and none goes to another window or space" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        with_lab(true) { mut b =>
+            b.show_side(true)
+            let ids = [b.pretend_tab("https://$n.example/$n").0 for n in ["one", "two", "three", "four"]]
+            let window = b.front()
+            let _ = b.group_tab(ids[0])
+            let _ = b.group_tab(ids[1], 1)
+            assert b.put_beside(ids[3], ids[1], false) && groups_as_text(b, window) == "one.a two.a *four.a three"
+            b.ungroup(ids[3])
+            assert groups_as_text(b, window) == "one.a two.a *four three"
+            b.pin(ids[0], "", PINNED, "")
+            assert groups_as_text(b, window) == "one two.a *four three" && b.group_tab(ids[0]) == 0
+            b.move_out(ids[1])
+            assert b.tabs[b.tab(ids[1]) ?? 0].group == 0 && b.groups_of(window).is_empty()
+            let other = b.tabs[b.tab(ids[1]) ?? 0].window
+            let g = b.group_tab(ids[2])
+            assert g != 0 && b.group_tab(ids[1], g) == 0 && b.tabs[b.tab(ids[1]) ?? 0].window == other
+        }
+    } }
+}
+
+test "groups are there again the next time, and a tab that was closed comes back into its own" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        with_lab(true) { mut b =>
+            let ids = [b.pretend_tab("https://$n.example/$n").0 for n in ["one", "two", "three"]]
+            let window = b.front()
+            b.select(ids[0])
+            let _ = b.group_tab(ids[1])
+            let _ = b.group_tab(ids[2], 1)
+            b.change_group(1, "Two words", "honey")
+            b.fold_group(1, true)
+            let (text, tabs) = (text_of_groups(b.groups), b.tabs_to_keep())
+            assert text == "1 honey shut Two words\n" && [t.group for t in tabs] == [0, 1, 1]
+            let read = groups_in("$text\n0 sky open no\nx sky open no\n1 sky open twice\n2 red open no\n3 sea open \n4 sea")
+            assert [(g.id, g.name, g.colour, g.is_shut) for g in read] == [(1u32, "Two words", "honey", true), (3, "", "sea", false)]
+            assert [t.group for t in past_in(pack(PastTabs { format: PAST_FORMAT, list: tabs.clone() })) ?? []] == [0, 1, 1]
+            // The last one of a group closes and comes back, and the group has its name.
+            b.close_tab(ids[1])
+            b.close_tab(ids[2])
+            assert groups_as_text(b, window) == "*one" && b.groups_of(window).is_empty()
+            b.save_groups()
+            b.reopen()
+            assert groups_as_text(b, window) == "one *three.a" && b.groups_of(window)[0].name == "Two words"
+            b.reopen()
+            assert groups_as_text(b, window) == "one *two.a (three.a)"
+        }
+    } }
+}
