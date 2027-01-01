@@ -16,7 +16,8 @@ pub fn browsers_here() -> Vec<OtherBrowser> needs { std.sys.Fs, std.sys.Env } {
     for f in folders {
         for line in (std.sys.Fs.read_text("$f/mimeinfo.cache") ?? "").lines() {
             if !line.starts_with("x-scheme-handler/https=") { continue }
-            for entry in line["x-scheme-handler/https=".len()..].split(";") {
+            let all = line["x-scheme-handler/https=".len()..].clone()
+            for entry in all.split(";") {
                 if !entry.ends_with(".desktop") || entry.contains("/") || entry == "bloodborn.desktop" || out.len() == 8 { continue }
                 let path = "$f/$entry"
                 let name = ""
