@@ -20,8 +20,8 @@ test "an older copy of our plugin becomes the one of this version, and nobody as
         with_lab(true) { mut b =>
             b.add_own_plugins()
             let now = match b.plugins[0].copy { .Some(c) => c.sha256.clone(), .None => "" }
-            let old = PluginCopy.checked(OWN_ADDRESS, NO_COMMIT, COOKIE_CLOSER.0, "// older\n${COOKIE_CLOSER.1}", "", "", 5)?
-            b.install_plugin(old)
+            let old = try PluginCopy.checked(OWN_ADDRESS, NO_COMMIT, COOKIE_CLOSER.0, "// older\n${COOKIE_CLOSER.1}", "", "", 5)
+            if move old is .Ok(c) { b.install_plugin(move c) }
             assert b.plugins.len() == 1 && b.plugins[0].copy is .Some(c) && c.sha256 != now
             b.add_own_plugins()
             assert b.plugins.len() == 1 && b.plugins[0].copy is .Some(c) && c.sha256 == now && b.check_copy(0, 4_000_000_000).is_none()

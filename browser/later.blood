@@ -123,7 +123,8 @@ pub fn Browser.save_for_later(mut b: Browser, group: u32) -> u32 needs { Machine
     b.write_later()
     // Its window stays, whatever else it has.
     if !b.strip(window).any({ x => !all.any({ y => y.0 == x }) }) { let _ = b.open_tab("about:blank", true, 0, 0, window) }
-    b.put_off.retain({ x => b.tab(x.0).is_some() })
+    let there = [x.id for x in b.tabs]
+    b.put_off.retain({ x => there.contains(x.0) })
     for (x, address) in all { if address != "" { b.put_off.push((x, id, address.clone())) } }
     for (x, _) in all { b.ask_to_close(x) }
     id
