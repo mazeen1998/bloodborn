@@ -215,6 +215,8 @@ pub struct Browser {
     /// Tabs on their way into a group that waits: which, into which one, and the address. A page may still object.
     put_off: Vec<(u32, u32, str)> = []
     later_dropped: Option<LaterGroup> = .None
+    /// Websites that the user is warned of.
+    fakes: Fakes = Fakes {}
     group_sites: Vec<GroupSite> = []
     /// All bookmarks as they were before somebody deleted a folder of them: `drop_folder`.
     dropped: Vec<str> = []
@@ -765,6 +767,7 @@ pub fn with_browser(move options: Options, body: (mut Browser) -> ()) -> Restart
             b.recall_downloads()
             b.recall_groups()
             b.recall_later()
+            b.recall_fakes()
             b.recall_chip()
             // Before the network runs, or this would undo what Windows says there.
             b.use_ways(b.options.ways.clone(), b.options.trusts.clone())
@@ -2087,6 +2090,7 @@ fn Browser.load_now(mut b: Browser, id: u32, from: Option<u32>, move n: page.Nav
         let is_there = b.net.place(number, n.url, if from is .Some(f) { b.net.space(f) } else if lead is .Some(k) { k.space } else { .Public }, .None, b.who_at(number))
         return if is_there { b.hear_made(number, n.url, m) } else { b.stay(id, "The address isn't valid", true) }
     }
+    if b.stops_at(id, n.url) { return b.arrive(number, .Failed { id: 0, message: FAKE }) }
     b.set_off(number, .Document { from, frame: .None, to: move n, kept: lead })
     b.news.push(.Tabs)
 }
@@ -2242,7 +2246,7 @@ priv fn Browser.hear_network(mut b: Browser) needs { Machine } {
 
 /// Something from the network, or in its place, for a page.
 fn Browser.hear_for(mut b: Browser, number: u32, move m: page.In) needs { Machine } {
-    let i = b.page(number) ?? return if number == b.newer.asks { b.hear_newer(m) } else if number == b.guessed.asks { b.hear_guesses(move m) }
+    let i = b.page(number) ?? return if number == b.newer.asks { b.hear_newer(m) } else if number == b.fakes.asks { b.hear_list(m) } else if number == b.guessed.asks { b.hear_guesses(move m) }
     else if b.plugin_loads.find_index({ r => r.number == number }) is .Some(k) { b.hear_plugin_load(k, move m) } else { b.hear_download(number, move m) }
     if b.pages[i].waits_until == 0 && b.pages[i].role is .Tab(_) && b.pages[i].plugin_bar(m) { b.news.push(.Tabs) }
     if b.pages[i].waits_until != 0 { b.pages[i].heard.push(m) }
@@ -2274,6 +2278,12 @@ fn Browser.arrive(mut b: Browser, number: u32, move m: page.In) needs { Machine 
     let .Tab(id) = b.pages[at].role else { return }
     match move m {
         .Head(h) => {
+            // A harmless address can lead there.
+            if b.stops_at(id, h.url) {
+                b.net.abort(number, 0)
+                if b.tab(id) is .Some(t) { if move std.mem.replace(mut b.tabs[t].going, .None) is .Some(g) { b.tabs[t].going = .Some(Going { url: h.url.clone(), form: .None, source: .None, ..g }) } }
+                return b.arrive(number, .Failed { id: 0, message: FAKE })
+            }
             if (try url.parse(h.url, .None)) is .Ok(from) && net.outside_of(h.status, h.headers, from) is .Some(address) {
                 driver.note(mut b, number, h.url, .Fails("The server leads to another program"))
                 return b.led_outside(id, number, from.origin(), address)
@@ -2456,11 +2466,15 @@ priv fn may_need_wifi(address: str, message: str, problem: Option<(str, str)>) -
 priv fn error_page(url: str, message: str, again: bool, print: Option<str> = .None, direct: bool = false, plain: bool = false) -> str {
     let u = page.escaped(url)
     let problem = net.certificate_problem(message)
-    let (heading, what, hint) = if problem is .Some((host, reason)) {
+    let is_fake = message.starts_with(FAKE)
+    let (heading, what, hint) = if is_fake {
+        ("This website may be dangerous", "${joined_site(url)} is on a list of websites that take passwords or money from people, or spread harmful programs", "Go back or close this tab. The list can be wrong. If you know this website and are sure of it, you can open it anyway. Bloodborn will remember your choice until you quit.")
+    } else if problem is .Some((host, reason)) {
         let (why, help) = certificate_advice(host, reason)
         ("This connection isn't safe", why, help)
     } else { ("This page can't be opened", message.clone(), advice(message)) }
     let link = if again && url.starts_with("http") { "<p><a href=\"$u\">Try again</a>" } else { "" }
+    if is_fake { link = "<p><a class=second href=\"$OPEN_FAKE\">Open it anyway</a>" }
     if plain { link.push(" <a class=second href=\"$GO_PLAIN\">Open without encryption</a>") }
     if print is .Some(x) {
         hint = "Routers and printers often make their own certificates. Compare this code with the one on your device. Choose “Open it anyway” only if they match. Bloodborn will remember your choice until you quit."

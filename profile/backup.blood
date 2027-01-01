@@ -1,0 +1,147 @@
+/// A copy of what somebody put together here, in one text file that people can read: bookmarks, groups of tabs, spaces and settings. Passwords, sign-ins and the history
+/// stay out, as anybody can read it. Who brings one back gets what is missing, and loses nothing: bookmarks, groups and spaces come in beside those that are there, and the
+/// settings take the place of the others at the next start, from the file `restore` of the profile. The first line of a backup says what it is, `== name` begins a part, and
+/// each line of a part has a space before it.
+namespace hemo
+
+priv const BACKUP_HEAD: str = "# Bloodborn backup 1"
+/// Settings that are text files of their own in the profile.
+priv const BACKUP_SETTINGS: [str; 17] = [
+    "search", "home", "default-zoom", "zoom", "dark", "links", "places", "ask-save", "reopens", "quiet", "caret", "guess", "look", "side", "words", "folded", "fakes",
+]
+/// What one reads back at the most.
+pub const MOST_OF_BACKUP: u64 = 64 * 1024 * 1024
+
+fn backup_text(about: str, parts: [(str, str)]) -> str {
+    let out = ["$BACKUP_HEAD, $about\n"]
+    for (name, text) in parts {
+        if text.trim() == "" { continue }
+        out.push("== $name\n")
+        for line in text.lines() { out.push(" $line\n") }
+    }
+    std.text.join(out, "")
+}
+
+/// Its parts, or nothing if it is another file.
+fn backup_parts(text: str) -> Option<Vec<(str, str)>> {
+    let (out, name, lines): (Vec<(str, str)>, str, Vec<str>) = ([], "", [])
+    let all = text.lines()
+    if all.is_empty() || !all[0].starts_with(BACKUP_HEAD) { return .None }
+    for line in all {
+        if line.starts_with(" ") { lines.push("${line[1..]}\n"); continue }
+        if !line.starts_with("== ") { continue }
+        if name != "" { out.push((name.clone(), std.text.join(lines, ""))) }
+        name = line[3..].clone().trim()
+        lines = []
+    }
+    if name != "" { out.push((name.clone(), std.text.join(lines, ""))) }
+    .Some(out)
+}
+
+priv fn part_named(parts: Vec<(str, str)>, name: str) -> str { if parts.find_index({ x => x.0 == name }) is .Some(k) { parts[k].1.clone() } else { "" } }
+
+/// Whether this window can make one and bring one back. A private one can't.
+pub fn Browser.may_back_up(b: Browser) -> bool { b.keeps_groups() }
+
+/// The groups that are open now, as such that wait, and the other tabs as one more.
+priv fn Browser.open_as_later(b: Browser, day: str) -> Vec<LaterGroup> {
+    let out = [LaterGroup { id: 0, name: g.name.clone(), colour: g.colour.clone(), space: 0 } for g in b.groups]
+    out.push(LaterGroup { id: 0, name: "Open tabs $day".trim() })
+    for t in b.tabs {
+        if !t.is_own() { continue }
+        let (address, title) = t.for_later() ?? continue
+        let k = if t.group == 0 { out.len() - 1 } else { b.groups.find_index({ g => g.id == t.group }) ?? out.len() - 1 }
+        if t.group != 0 { out[k].space = t.space }
+        out[k].pages.push((address, title))
+    }
+    out.retain({ g => !g.pages.is_empty() })
+    out
+}
+
+/// Puts one into the folder for downloads, which only the user can read. `day`: today, as the user has it.
+pub fn Browser.save_backup(mut b: Browser, day: str) needs { Machine } {
+    if !b.may_back_up() { return }
+    let today = if day.len() == 10 && (std.num.parse_u64(day.replace("-", "")) ?? 0) > 0 { day.clone() } else { "" }
+    b.let_keep()
+    b.profile.read_stars()
+    let later = b.later_groups()
+    later.append_move(b.open_as_later(today))
+    let parts = [
+        ("bookmarks", std.text.join(b.profile.stars, "\n")), ("spaces", text_of_spaces(b.profile.spaces)),
+        ("groups", text_of_later(later)), ("group-sites", text_of_group_sites(b.group_sites)),
+    ]
+    for name in BACKUP_SETTINGS { parts.push((name.clone(), std.text.from_utf8_lossy(std.sys.Fs.read("${b.profile.folder}/$name") ?? []))) }
+    let text = backup_text("$VERSION, $today. Passwords, sign-ins and history are not in it.", parts)
+    let said = b.keep_file(b.active(), "Bloodborn backup $today.txt".replace(" .txt", ".txt"), std.bytes.of_str(text), 0, "", true)
+    b.news.push(.Notice(said))
+}
+
+/// Takes in what a backup has. Answers what to say of it.
+pub fn Browser.bring_backup(mut b: Browser, text: str) -> str needs { Machine } {
+    if !b.may_back_up() { return "A private window can't take in a backup. Open another one." }
+    let parts = backup_parts(text) ?? return "This file is no backup of Bloodborn."
+    // First the spaces: groups and pinned tabs are in them.
+    let (places, new_spaces): (Map<u32, u32>, u64) = (Map.new(), 0)
+    for s in spaces_in(part_named(parts, "spaces")) {
+        if s.id == 0 { continue }
+        if b.profile.spaces.find_index({ x => x.id != 0 && x.name == s.name }) is .Some(k) { places.insert(s.id, b.profile.spaces[k].id); continue }
+        if b.profile.spaces.len() >= MOST_SPACES { continue }
+        places.insert(s.id, b.new_space(s.name, s.colour, s.is_apart))
+        new_spaces += 1
+    }
+    if new_spaces > 0 { b.save_spaces() }
+    let new_stars = b.bring_stars_back([x.clone() for x in part_named(parts, "bookmarks").lines()])
+    let new_groups = b.bring_groups_back(later_in(part_named(parts, "groups")), places)
+    let count = b.group_sites.len()
+    for x in group_sites_in(part_named(parts, "group-sites")) {
+        if b.group_sites.len() < MOST_GROUP_SITES && !b.group_sites.any({ y => y.site == x.site }) { b.group_sites.push(GroupSite { site: x.site.clone(), name: x.name.clone(), colour: x.colour.clone() }) }
+    }
+    if b.group_sites.len() != count { b.write_group_sites() }
+    let settings = [x.clone() for x in parts if BACKUP_SETTINGS[..].any({ n => n == x.0 })]
+    if !settings.is_empty() { b.keep("${b.profile.folder}/restore", std.bytes.of_str(backup_text(VERSION, settings)), 0, .Some(.Stable)) }
+    b.sort_out()
+    b.news.push(.Tabs)
+    let out = ["New bookmarks: $new_stars. New saved groups: $new_groups."]
+    if new_spaces > 0 { out.push(" New spaces: $new_spaces.") }
+    if !settings.is_empty() { out.push(" The settings come back when you start Bloodborn the next time.") }
+    std.text.join(out, "")
+}
+
+/// Answers how many are new.
+priv fn Browser.bring_stars_back(mut b: Browser, lines: Vec<str>) -> u64 needs { Machine } {
+    b.profile.read_stars()
+    let all = [x.clone() for x in shelve(lines) if !x.is_folder && x.line.trim() != ""]
+    if all.is_empty() { return 0 }
+    // Where there are none yet, all is as it was, also a page that is in two places.
+    let count = if b.profile.stars.any({ x => x.trim() != "" }) { b.profile.add_stars([(if x.folder == OTHERS { "" } else { x.folder.clone() }, address_in(x.line), x.line[address_in(x.line).len()..].clone().trim()) for x in all]) } else {
+        b.profile.stars = lines
+        all.len()
+    }
+    if count > 0 { b.save_stars() }
+    count
+}
+
+/// Those that aren't open and don't wait already come to the groups that wait. Answers how many that are.
+priv fn Browser.bring_groups_back(mut b: Browser, all: Vec<LaterGroup>, places: Map<u32, u32>) -> u64 needs { Machine } {
+    let (there, count, id): (Set<str>, u64, u32) = (Set.new(), 0, 1)
+    for t in b.tabs { if t.for_later() is .Some((address, _)) { let _ = there.insert(address) } }
+    for g in b.later { id = std.num.max(id, g.id + 1) }
+    for g in all {
+        let waits = b.later.any({ x => x.name == g.name && g.pages.all({ p => x.pages.any({ y => y.0 == p.0 }) }) })
+        if waits || g.pages.all({ p => there.contains(p.0) }) || b.later.len() >= MOST_SAVED_GROUPS { continue }
+        b.later.push(LaterGroup { id, name: g.name.clone(), colour: g.colour.clone(), space: places.get_cloned(g.space) ?? 0, pages: g.pages.clone() })
+        id += 1
+        count += 1
+    }
+    if count > 0 { b.write_later() }
+    count
+}
+
+/// Puts the settings of a backup in their place. Nobody may have read them yet, and nobody else has the profile.
+fn settle_backup(folder: str) needs { std.sys.Fs } {
+    let text = std.sys.Fs.read_text("$folder/restore") catch { std.sys.IoError { .. } | std.Malformed { .. } => return }
+    for (name, value) in backup_parts(text) ?? [] {
+        if BACKUP_SETTINGS[..].any({ n => n == name }) { std.sys.Fs.write_atomic("$folder/$name", std.bytes.of_str(value)) ?? () }
+    }
+    std.sys.Fs.remove("$folder/restore") ?? ()
+}

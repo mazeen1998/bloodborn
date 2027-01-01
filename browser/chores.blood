@@ -36,6 +36,9 @@ enum Chore {
     Program { path: str, file: Vec<u8>, is_image: bool, env: std.sys.EnvMap }
     /// Why that didn't work, or nothing.
     Placed(str)
+    /// Lists with names of websites, to compare with and to write into this file: `fakes.blood`.
+    Names { text: Vec<u8>, file: str, since: i64 }
+    Named { names: Vec<u64>, since: i64 }
 }
 
 fn Chores.new() -> Chores { Chores { jobs: std.sync.Channel.new(0), done: std.sync.Channel.new(0) } }
@@ -83,9 +86,10 @@ fn Chores.do_next(e: Chores) -> bool needs { std.sys.Fs, std.sys.ProcSys, std.os
         }
         .Look(folder) => Chore.Looked { is_there: std.sys.Fs.exists(folder) ?? false, folder: move folder }
         .Program { path, file, is_image, env } => provide { std.sys.Env.Fixed(move env) } { Chore.Placed(put_program(path, file, is_image)) }
+        .Names { text, file, since } => Chore.Named { names: take_names(text, file, since), since }
         .Found { number, id, found } => Chore.Found { number, id, found }
         .Tell { number, say, or_else, kept } => Chore.Tell { number, say, or_else, kept }
-        .Written { .. } | .Given { .. } | .Looked { .. } | .Placed(_) => { return true }
+        .Written { .. } | .Given { .. } | .Looked { .. } | .Placed(_) | .Named { .. } => { return true }
     }
     let _ = e.done.send(move done)
     true
@@ -127,6 +131,7 @@ priv fn Browser.hear_chore(mut b: Browser, move done: Chore) needs { Machine } {
         }
         .Looked { folder, is_there } => b.saw_folder(folder, is_there)
         .Placed(why) => b.end_update(why)
+        .Named { names, since } => b.know_fakes(names, since)
         .Tell { number, say, or_else, kept } => {
             if kept is .Some((owner, last)) { b.let_bodies_go(owner, last) }
             b.send(number, if or_else is .Some(other) && std.mem.replace(mut b.missed, false) { move other } else { say })

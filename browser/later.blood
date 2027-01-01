@@ -85,12 +85,12 @@ fn Browser.recall_later(mut b: Browser) needs { std.sys.Fs } {
     b.group_sites = b.profile.read_from("group-sites", { data => .Some(group_sites_in(std.text.from_utf8_lossy(data))) }) ?? []
 }
 
-priv fn Browser.write_later(mut b: Browser) needs { Machine } {
+fn Browser.write_later(mut b: Browser) needs { Machine } {
     b.keep("${b.profile.folder}/later", std.bytes.of_str(text_of_later(b.later)))
     b.news.push(.Tabs)
 }
 
-priv fn Browser.write_group_sites(mut b: Browser) needs { Machine } {
+fn Browser.write_group_sites(mut b: Browser) needs { Machine } {
     b.keep("${b.profile.folder}/group-sites", std.bytes.of_str(text_of_group_sites(b.group_sites)))
     b.news.push(.Tabs)
 }
@@ -98,7 +98,7 @@ priv fn Browser.write_group_sites(mut b: Browser) needs { Machine } {
 // Groups that wait
 
 /// What of a tab can come back: its page, or the one that is still on its way.
-priv fn Tab.for_later(t: Tab) -> Option<(str, str)> {
+fn Tab.for_later(t: Tab) -> Option<(str, str)> {
     if t.past() is .Some(p) && p.at < p.visits.len() && can_star(p.visits[p.at].0) { return .Some((p.visits[p.at].0.clone(), one_line(cut(p.visits[p.at].1, MAX_TITLE)))) }
     if t.going is .Some(g) && can_star(g.url) { .Some((g.url.clone(), "")) } else { .None }
 }

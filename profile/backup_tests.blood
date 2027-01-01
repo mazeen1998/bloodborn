@@ -1,0 +1,60 @@
+/// A backup, and what comes back from it.
+namespace hemo
+
+test "a backup is a text with parts, whatever stands in them" {
+    let parts = [("bookmarks", "[Work]\nhttps://a.example/ == quiet\n== no part\n# mine\n"), ("quiet", "off\na.example\n"), ("empty", " \n")]
+    let text = backup_text("x", parts)
+    assert backup_parts(text) == .Some([parts[0].clone(), parts[1].clone()]) && backup_parts(text.replace("\n", "\r\n")) is .Some(all) && all.len() == 2
+    assert backup_parts("").is_none() && backup_parts("# Bookmarks\n== quiet\n off\n").is_none() && backup_parts("$BACKUP_HEAD\n lost\n") == .Some([])
+}
+
+test "bookmarks, groups, spaces and settings come back from a backup, and nothing goes that was there" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        let text = ""
+        with_lab(true) { mut b =>
+            let ids = [b.pretend_tab("https://$n.example/").0 for n in ["one", "two", "three"]]
+            let (trip, space) = (b.group_tab(ids[1]), b.new_space("Work", "sand", false))
+            b.change_group(trip, "Trip", "honey")
+            b.later = [LaterGroup { id: 1, name: "Waits", colour: "sky", space, pages: [("https://w.example/", "W")] }]
+            b.profile.stars = ["[Work]", "https://pin.example/ Pin", "[Bookmarks]", "https://s.example/ S"]
+            b.save_stars()
+            b.search_with("https://find.example/?q=%s")
+            b.set_quiet(false)
+            b.save_backup("2027-01-02")
+            let d = b.downloads[b.downloads.len() - 1].path.clone()
+            assert d.ends_with("Bloodborn backup 2027-01-02.txt")
+            text = std.sys.Fs.read_text(d) ?? ""
+            // In the same browser all of it is there.
+            assert b.bring_backup(text).starts_with("New bookmarks: 0. New saved groups: 0. The settings")
+        }
+        assert text.contains("= honey 0 Trip\n https://two.example/") && text.contains("Open tabs 2027-01-02\n https://one.example/")
+        // Another computer, which is new.
+        with_lab(true) { mut b =>
+            let said = b.bring_backup(text)
+            assert "$said" == "New bookmarks: 2. New saved groups: 3. New spaces: 1. The settings come back when you start Bloodborn the next time."
+            assert b.profile.stars.contains("https://pin.example/ Pin") && b.profile.stars.contains("[Work]")
+            let work = [s.id for s in b.profile.spaces if s.name == "Work"]
+            assert work.len() == 1 && [(g.name.clone(), g.space) for g in b.later] == [("Waits", work[0]), ("Trip", 0u32), ("Open tabs 2027-01-02", 0)]
+            b.let_keep()
+            assert b.search() != "https://find.example/?q=%s"
+            settle_backup(b.profile.folder)
+            let p = Profile.open("test", "")
+            assert p.search == "https://find.example/?q=%s" && !p.quiet.is_on && (std.sys.Fs.read_text("${b.profile.folder}/restore") ?? "gone") == "gone"
+        }
+        // One with things of its own keeps them.
+        with_lab(true) { mut b =>
+            b.profile.stars = ["https://s.example/ My own name", "https://mine.example/ Mine"]
+            b.save_stars()
+            b.later = [LaterGroup { id: 4, name: "Mine", pages: [("https://mine.example/", "")] }]
+            assert b.bring_backup(text).starts_with("New bookmarks: 1. New saved groups: 3.")
+            assert b.profile.stars.contains("https://s.example/ My own name") && b.profile.stars.contains("https://mine.example/ Mine") && b.later[0].name == "Mine" && b.later[1].id == 5
+            assert b.bring_backup("[x]").contains("no backup")
+        }
+        // Nothing else of the profile can come from such a file.
+        let dir = std.r#test.TempDir.new()?
+        std.sys.write_text("${dir.path()}/restore", backup_text("x", [("quiet", "off\n"), ("cookies", "x\n"), ("../out", "x\n")]))?
+        settle_backup(dir.path())
+        assert std.sys.Fs.read_text("${dir.path()}/quiet")? == "off\n" && !(std.sys.Fs.exists("${dir.path()}/cookies") ?? true) && !(std.sys.Fs.exists("${dir.path()}/../out") ?? true)
+        dir.close()?
+    } }
+}

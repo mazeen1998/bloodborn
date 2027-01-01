@@ -2825,6 +2825,12 @@ test "the settings have the place and the keyboard of a page, and what somebody 
     let can = [(name.clone(), is.replace("\"small\"", "\"card\":true,\"small\"")) for (name, is) in answers]
     let (asked, wrong, _) = interface_told([state.clone()], can, [], 1000.0, tabbed("6 "))
     assert wrong == "" && asked.any({ x => x.contains("{\"what\":\"card\",\"to\":false}") })
+    // The warning of dangerous websites, and a backup, which a private window has not.
+    let more = [(name.clone(), is.replace("\"small\"", "\"fakes\":true,\"backup\":true,\"small\"")) for (name, is) in answers]
+    for (keys, wanted) in [("9\t\t\t ", "{\"what\":\"fakes\",\"to\":false}"), ("9\t\t\t\t\t\t\t\t\n", "\"ui.backup\",\"params\":{\"day\":\"20"), ("9\t\t\t\t\t\t\t\t\t\n", "\"ui.restore\"")] {
+        let (asked, wrong, _) = interface_told([state.clone()], more, [], 1000.0, tabbed(keys))
+        assert "$keys $wrong${asked.any({ x => x.contains(wanted) })}" == "$keys true"
+    }
     // Somebody wants to see a part of it, and what a sheet took from it gets the keyboard back.
     for (news, keys, there) in [("{\"name\":\"settings\",\"data\":\"about\"}", "", "About"), ("{\"name\":\"set\",\"data\":null}", "9\t\t\t\n\u{1b}", "Clear history and data"), ("{\"name\":\"set\",\"data\":null}", "9→→→→→", "Another one")] {
         let (_, wrong, here) = interface_told([state.clone(), news.clone()], answers, [], 1000.0, tabbed(keys))

@@ -1,0 +1,101 @@
+/// The warning of dangerous websites, as somebody in front of a window has it.
+namespace hemo
+
+/// Lists with these names, and many others.
+priv fn lists_with(names: str) -> Vec<u8> { std.bytes.of_str("# Title: a list\n#\n$names\n${std.text.join(["n$k.example\n" for k in 0..LEAST_FAKE_NAMES], "")}") }
+
+test "an address belongs to a name of the lists if that ends it" {
+    let marks = marks_of_lists(lists_with("bad.example\r\n1.2.3.4\nshop.co.in\n\n"))
+    assert marks.len() == LEAST_FAKE_NAMES + 3
+    let (since, again) = marks_of_bytes(bytes_of_marks(77, marks))
+    assert since == 77 && again == marks && marks_of_bytes([1, 2]).1.is_empty() && marks_of_bytes(bytes_of_marks(5, [])).1.is_empty()
+    let f = Fakes { is_on: true, names: marks }
+    for (address, name) in [
+        ("https://bad.example/", "bad.example"), ("http://www.bad.example:8080/x?y", "bad.example"), ("https://BAD.example./", "bad.example"), ("https://a.b.shop.co.in/", "shop.co.in"), ("http://1.2.3.4/a", "1.2.3.4"),
+        ("https://notbad.example/", ""), ("https://bad.example.org/", ""), ("https://co.in/", ""), ("https://example/", ""), ("http://2.3.4/", ""), ("file:///bad.example", ""), ("about:blank", ""), ("https://good.example/?to=bad.example", ""),
+    ] { assert "$address ${f.name_for(address) ?? ""}" == "$address $name" }
+}
+
+/// Whether a tab shows the warning, with its way on.
+priv fn is_warned(mut b: Browser, id: u32) -> bool {
+    let n = b.tabs[b.tab(id) ?? 0].live
+    let i = b.page(n) ?? return false
+    b.pages[i].is_error && b.sent(n).any({ m => m is .Body { data, .. } && std.text.from_utf8_lossy(data).contains("href=\"$OPEN_FAKE\"") })
+}
+
+/// Whether another tab sets out for that address.
+priv fn sets_out(mut b: Browser, address: str) -> bool needs { Machine } {
+    let id = b.open_tab(address, true)
+    b.tabs[b.tab(id) ?? 0].going.is_some()
+}
+
+test "a dangerous website doesn't load until the user opens it by their own hand, also if another one leads there" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        with_lab(true) { mut b =>
+            b.fakes = Fakes { is_on: true, names: marks_of_lists(lists_with("bad.example")) }
+            let head = page.Head { id: 0, url: "https://www.bad.example/in", redirected: true, status: 200, status_text: "", headers: [], visibility: .Basic }
+            let direct = b.open_tab("https://www.bad.example/in", true)
+            assert is_warned(mut b, direct) && b.tabs[b.tab(direct) ?? 0].going.is_none() && b.tabs[b.tab(direct) ?? 0].url == "https://www.bad.example/in"
+            let led = b.open_tab("https://good.example/", true)
+            assert b.tabs[b.tab(led) ?? 0].going.is_some()
+            let _ = b.arrived(led, "", head)
+            assert is_warned(mut b, led) && b.tabs[b.tab(led) ?? 0].url == "https://www.bad.example/in"
+            // What an agent does there is no hand of a person.
+            for by_hand in [false, true] {
+                let n = b.tabs[b.tab(led) ?? 0].live
+                let i = b.page(n) ?? 0
+                b.pages[i].used = if by_hand { std.sys.Clock.now() } else { 0 }
+                b.say(n, .Navigate(page.Navigation { by_user: true, ..typed(OPEN_FAKE) }))
+                assert b.fakes.allowed.len() == (if by_hand { 1 } else { 0 })
+            }
+            assert b.tabs[b.tab(led) ?? 0].going is .Some(g) && g.url == "https://www.bad.example/in"
+            // From then on all of that website opens.
+            assert sets_out(mut b, "https://shop.bad.example/")
+            b.fakes.allowed = []
+            b.fakes.is_on = false
+            assert sets_out(mut b, "https://shop.bad.example/")
+        }
+    } }
+}
+
+test "the lists come in the background, are there the next time, and somebody can do without" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        with_lab(true) { mut b =>
+            assert b.warns_of_fakes() && b.fakes.names.is_empty()
+            // A page that is no list changes nothing, nor does a server that has none.
+            for (text, status) in [(std.bytes.of_str("<h1>Sign in</h1>"), 200u16), (lists_with("x.example"), 404), (lists_with("bad.example"), 200)] {
+                b.fakes.asks = 7
+                b.fakes.list = 1
+                b.hear_for(7, .Head(page.Head { status, ..text_head("https://lists.example/", "text/plain") }))
+                if b.fakes.asks != 0 {
+                    b.hear_for(7, .Body { id: 0, data: text[..9].to_vec(), done: false })
+                    b.hear_for(7, .Body { id: 0, data: text[9..].to_vec(), done: true })
+                }
+                assert b.fakes.asks == 0 && b.fakes.got.is_empty()
+                let until = std.sys.Clock.now() + 20 * SECOND
+                while status == 200 && text.len() > 100 && b.fakes.since == 0 && std.sys.Clock.now() < until {
+                    b.hear_chores()
+                    std.sys.Clock.sleep(std.time.millis(5))
+                }
+            }
+            assert b.fakes.name_for("https://bad.example/").is_some() && b.fakes.name_for("https://x.example/").is_none()
+            let since = b.fakes.since
+            b.fakes = Fakes {}
+            b.recall_fakes()
+            assert b.fakes.since == since && since > 0 && b.fakes.name_for("https://bad.example/").is_some()
+            // They are fresh, so nobody asks again.
+            b.options.only_opens = true
+            b.look_for_fakes()
+            assert b.fakes.asks == 0
+            b.fakes.since -= LISTS_LAST
+            b.look_for_fakes()
+            assert b.fakes.asks != 0
+            b.let_warn(false)
+            assert b.fakes.asks == 0 && b.fakes.names.is_empty() && !b.warns_of_fakes()
+            b.recall_fakes()
+            assert !b.warns_of_fakes()
+            b.let_warn(true)
+            assert b.warns_of_fakes() && b.fakes.name_for("https://bad.example/").is_some()
+        }
+    } }
+}

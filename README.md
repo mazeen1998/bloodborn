@@ -16,6 +16,8 @@ Bloodborn is built on [Hemoglobin](https://github.com/G-man3207/Hemoglobin) 0.9.
   - *Choose several tabs* with Ctrl+click, or a stretch of them with Shift+click. Then group, move, drag or close them together.
   - *Give a website its own group*: right-click a tab and choose "Always group". From then on its pages open in that group.
 - **Tabs that you don't look at give their memory back sooner.** With less than half of the computer's memory left, a tab sleeps after an hour; with little left, after ten minutes. It loads again once you look at it. Tabs that play something, may notify you or hold what you wrote stay awake.
+- **A warning of fake and dangerous websites.** Bloodborn compares each address with the [threat lists of HaGeZi](https://github.com/hagezi/dns-blocklists) (GPL-3.0) on your computer, so nobody hears where you go. It gets new lists from GitHub twice a day. What is on them doesn't load unless you say so. New fakes may not be on them yet, so look at the address before you sign in or pay. Settings, Privacy, can turn it off.
+- **A backup.** Settings, Backup, writes your bookmarks, groups of tabs, spaces and settings to one text file, and brings them back from it, here or on another computer. It adds what is missing and deletes nothing. Passwords, sign-ins and the history are not in it.
 - **A name, a logo, a command and folders of its own**, so that it can live beside Hemoglobin. The command is `bloodborn`, and what it keeps for you is in `~/.local/share/bloodborn`.
 - **Updates come from this repository**, signed with keys of this project.
 - **"Open in Firefox"**, or whatever other browsers you have, is in the menu of a page and of a tab. Use it where a website turns Bloodborn away, and for films with copy protection, as at Netflix.

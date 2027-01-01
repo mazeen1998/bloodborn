@@ -1,0 +1,179 @@
+/// Warns of websites that take passwords or money from people, or spread harmful programs. Twice a day a window fetches two lists of their names, those of HaGeZi
+/// (https://github.com/hagezi/dns-blocklists, GPL-3.0), without cookies, and compares on this computer: nobody hears where the user goes. A page of such a website doesn't load,
+/// and nothing is sent there, until the user says that they want it all the same. The profile has the text file `fakes`, `on` or `off`, and in `fake-names` when the lists came,
+/// in seconds since 1970, and a mark for each name, in order, all of them numbers of 8 bytes.
+namespace hemo
+
+priv const FAKE_LISTS: [str; 2] = [
+    "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif.medium-onlydomains.txt",
+    "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/fake-onlydomains.txt",
+]
+/// Seconds after which there are newer ones.
+priv const LISTS_LAST: i64 = 12 * 3600
+/// They have 5 MB.
+priv const MOST_OF_LISTS: u64 = 48 * 1024 * 1024
+/// With fewer names it is something else, such as the sign-in of a hotel.
+priv const LEAST_FAKE_NAMES: u64 = 1000
+
+/// What the page says that comes in the place of such a website.
+const FAKE: str = "This address is on a list of dangerous websites"
+/// Where its link leads that opens the website all the same. Nobody else gets there.
+const OPEN_FAKE: str = "hemo:open-fake"
+
+struct Fakes {
+    is_on: bool = false
+    /// The mark of each name, in order.
+    names: Vec<u64> = []
+    /// When they came.
+    since: i64 = 0
+    /// The request that is on its way, or 0, which list it is for, and what came so far.
+    asks: u32 = 0
+    list: u64 = 0
+    got: Vec<u8> = []
+    /// Names whose websites the user opened all the same. That lasts until the browser ends.
+    allowed: Vec<str> = []
+}
+
+priv fn mark_of_name(name: [u8]) -> u64 { std.bytes.load_u64_le(std.crypto.sha256(name), 0) }
+
+/// The marks of the names in such a list, one in each line.
+fn marks_of_lists(text: [u8]) -> Vec<u64> {
+    let (out, from): (Vec<u64>, u64) = ([], 0)
+    while from < text.len {
+        let end = std.bytes.find_byte(text, from, text.len, '\n')
+        let to = if end > from && text[end - 1] == '\r' { end - 1 } else { end }
+        if to > from && text[from] != '#' { out.push(mark_of_name(text[from..to])) }
+        from = end + 1
+    }
+    js.sort(mut out)
+    out
+}
+
+/// What the file has: when that was, and the marks.
+fn bytes_of_marks(since: i64, marks: [u64]) -> Vec<u8> {
+    let out = std.bytes.Bytes.new()
+    out.push_u64_le(since.to_u64())
+    for x in marks { out.push_u64_le(x) }
+    std.bytes.Bytes.into_vec(out)
+}
+
+fn marks_of_bytes(data: [u8]) -> (i64, Vec<u64>) {
+    if data.len < 8 { return (0, []) }
+    (std.bytes.load_u64_le(data, 0).to_i64(), [std.bytes.load_u64_le(data, k * 8) for k in 1..data.len / 8])
+}
+
+priv fn Fakes.has(f: Fakes, name: str) -> bool {
+    let (mark, from, to) = (mark_of_name(name), 0u64, f.names.len())
+    while from < to {
+        let middle = from + (to - from) / 2
+        if f.names[middle] == mark { return true }
+        if f.names[middle] < mark { from = middle + 1 } else { to = middle }
+    }
+    false
+}
+
+/// The name in the lists that this address belongs to: its own, or one that ends it, as `bad.example` does `www.bad.example`.
+fn Fakes.name_for(f: Fakes, address: str) -> Option<str> {
+    if f.names.is_empty() || !address.starts_with("http") { return .None }
+    let name = (url.parse(address, .None) catch { url.BadUrl { .. } => return .None }).host ?? return .None
+    if name.ends_with(".") { name = name[..name.len() - 1].clone() }
+    loop {
+        if f.has(name) { return .Some(name) }
+        name = name[(name.find(".") ?? return .None) + 1..].clone()
+        // A whole country is on no list.
+        if !name.contains(".") { return .None }
+    }
+}
+
+/// What the profile knows of them. Agents and test suites see what a website does.
+fn Browser.recall_fakes(mut b: Browser) needs { Machine } {
+    b.fakes = Fakes { allowed: b.fakes.allowed.clone() }
+    if b.profile.own == "" || b.is_driven || !b.options.window { return }
+    b.fakes.is_on = (std.sys.Fs.read_text("${b.profile.own}/fakes") ?? "").trim() != "off"
+    if !b.fakes.is_on { return }
+    let (since, names) = marks_of_bytes(std.sys.Fs.read("${b.profile.own}/fake-names") ?? [])
+    b.fakes.since = since
+    b.fakes.names = names
+}
+
+pub fn Browser.warns_of_fakes(b: Browser) -> bool { b.fakes.is_on }
+
+/// The user wants to be warned, or doesn't.
+pub fn Browser.let_warn(mut b: Browser, on: bool) needs { Machine } {
+    if b.profile.own == "" { return }
+    b.stop_lists()
+    std.sys.Fs.write_atomic("${b.profile.own}/fakes", std.bytes.of_str(if on { "on\n" } else { "off\n" })) ?? ()
+    b.recall_fakes()
+    b.look_for_fakes()
+}
+
+/// Fetches the lists if those that are there are old. A private window takes what others fetched.
+fn Browser.look_for_fakes(mut b: Browser) needs { Machine } {
+    let now = wall_seconds()
+    if !b.fakes.is_on || b.fakes.asks != 0 || b.profile.folder == "" || !b.options.only_opens || now >= b.fakes.since && now < b.fakes.since + LISTS_LAST { return }
+    b.fakes.list = 0
+    b.fakes.got = []
+    b.ask_for_list()
+}
+
+priv fn Browser.ask_for_list(mut b: Browser) needs { Machine } {
+    b.fakes.asks = b.take_number()
+    b.net.navigate(b.fakes.asks, .None, typed(FAKE_LISTS[b.fakes.list]), net.Who { user: b.fakes.asks, fresh: true })
+}
+
+/// What is there stays, and the next look tries again.
+priv fn Browser.stop_lists(mut b: Browser) {
+    let number = std.mem.replace(mut b.fakes.asks, 0)
+    if number == 0 { return }
+    b.net.forget(number)
+    b.net.drop_user(number)
+    b.fakes.got = []
+}
+
+fn Browser.hear_list(mut b: Browser, m: page.In) needs { Machine } {
+    match m {
+        .Head(h) => if h.status >= 400 { b.stop_lists() }
+        .Failed { .. } => b.stop_lists()
+        .Body { data, done, .. } => {
+            let got = std.mem.take(mut b.fakes.got)
+            got.append_copy(data)
+            if got.len() > MOST_OF_LISTS { return b.stop_lists() }
+            if !done { b.fakes.got = move got; return }
+            b.stop_lists()
+            got.push('\n')
+            b.fakes.list += 1
+            if b.fakes.list < FAKE_LISTS.len() {
+                b.fakes.got = move got
+                return b.ask_for_list()
+            }
+            let _ = b.chores.jobs.send(.Names { text: move got, file: "${b.profile.own}/fake-names", since: wall_seconds() })
+        }
+        _ => {}
+    }
+}
+
+/// What a thread does with them. Answers nothing if it is no such list.
+fn take_names(text: [u8], file: str, since: i64) -> Vec<u64> needs { std.sys.Fs, std.os.Libc } {
+    let names = marks_of_lists(text)
+    if names.len() < LEAST_FAKE_NAMES { return [] }
+    let _ = write_down(file, 0, bytes_of_marks(since, names))
+    names
+}
+
+fn Browser.know_fakes(mut b: Browser, move names: Vec<u64>, since: i64) {
+    if names.is_empty() || !b.fakes.is_on { return }
+    b.fakes.names = names
+    b.fakes.since = since
+}
+
+/// Whether the warning comes in the place of this page in a tab of the user.
+fn Browser.stops_at(b: Browser, tab: u32, address: str) -> bool {
+    if !b.fakes.is_on || b.fakes.names.is_empty() { return false }
+    let t = b.tab(tab) ?? return false
+    b.tabs[t].is_own() && b.fakes.name_for(address) is .Some(name) && !b.fakes.allowed.contains(name)
+}
+
+/// The user wants to see it all the same.
+fn Browser.open_fake(mut b: Browser, address: str) {
+    if b.fakes.name_for(address) is .Some(name) && !b.fakes.allowed.contains(name) { b.fakes.allowed.push(name) }
+}

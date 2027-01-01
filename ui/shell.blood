@@ -1897,6 +1897,8 @@ priv fn serve(mut s: Shell, mut d: Desktop, mut b: hemo.Browser, name: str, p: s
         }
         "ui.import" => s.show_files(mut d, mut b, IMPORT, false, ".csv", false)
         "ui.export" => b.export_logins()
+        "ui.backup" => b.save_backup(word(p, "day"))
+        "ui.restore" => s.show_files(mut d, mut b, BACKUP, false, ".txt", false)
         "ui.keep_login" => b.keep_login(number(p.get_view("tab")).to_u32(), word(p, "said"))
         "ui.passkey" => b.answer_key(number(p.get_view("tab")).to_u32(), word(p, "do"), word(p, "text"))
         "ui.choose" => b.send(s.choosing, .Chosen { value: word(p, "value"), done: is_on(p, "done") })
@@ -1936,7 +1938,7 @@ priv fn describe_settings(d: Desktop, b: hemo.Browser) -> str needs { Desk } {
         out.push("\"zoom\":${(b.profile.default_zoom * 100.0).round().to_u32()}")
         out.push("\"ask-save\":${b.profile.ask_save}")
         if std.os.windows() { out.push("\"card\":${b.profile.uses_card}") }
-        out.push("\"reopens\":${b.profile.reopens},\"places\":${b.profile.lists_places},\"small\":${b.has_small_links()},\"newer\":${b.looks_for_newer()}")
+        out.push("\"reopens\":${b.profile.reopens},\"places\":${b.profile.lists_places},\"small\":${b.has_small_links()},\"newer\":${b.looks_for_newer()},\"fakes\":${b.warns_of_fakes()},\"backup\":${b.may_back_up()}")
         if can_guess { out.push("\"guess\":$guesses") }
         let plugins: Vec<str> = []
         for x in b.plugins {
@@ -1974,6 +1976,7 @@ priv fn change_setting(mut d: Desktop, mut b: hemo.Browser, what: str, on: bool,
         "grants" => b.forget_grants(to)
         "small" => b.keep_small_links(on)
         "newer" => b.let_look(on)
+        "fakes" => b.let_warn(on)
         "guess" => b.let_guess(on)
         _ => return what == "search" && b.search_with(to)
     }
@@ -2156,6 +2159,8 @@ priv const IMPORT: u32 = std.u32.MAX
 priv const STARS: u32 = std.u32.MAX - 1
 /// A late answer for a page that went away mustn't open the file in the next one.
 priv const OPEN: u32 = std.u32.MAX - 2
+/// The same for a backup.
+priv const BACKUP: u32 = std.u32.MAX - 3
 
 /// A new list can get the very same socket number. A page left without an answer won't ask again.
 priv fn end_files(mut lists: hemo.window.Choosers, mut b: hemo.Browser, id: u32, mut picking: u32) needs { hemo.Machine } {
@@ -2197,8 +2202,12 @@ priv fn Shell.give_files(mut s: Shell, mut b: hemo.Browser, paths: [str]) needs 
         if !paths.is_empty() { b.visit(b.active_in(s.id), link_in_file(paths[0]) ?? hemo.file_address(paths[0])) }
         return
     }
-    if asker != IMPORT && asker != STARS { return b.give_files(asker, paths) }
+    if asker != IMPORT && asker != STARS && asker != BACKUP { return b.give_files(asker, paths) }
     if paths.is_empty() { return }
+    if asker == BACKUP {
+        let text = std.text.from_utf8_lossy(std.bytes.Bytes.into_vec(std.sys.Fs.read_regular_bounded(paths[0], hemo.MOST_OF_BACKUP) ?? std.bytes.Bytes.new()))
+        return s.tell(mut b, "notice", quote(b.bring_backup(text)))
+    }
     if asker == STARS { return s.import_stars(mut b, "", if s.wants_folder { "${paths[0]}/Bookmarks.plist" } else { paths[0].clone() }) }
     let count = b.import_logins(std.sys.Fs.read_text(paths[0]) ?? "")
     s.tell(mut b, "notice", quote(if count is .Some(n) { "New passwords: $n. The file has them, too: delete it when you don't need it any more." } else { "This file has no columns for the url, the username and the password." }))

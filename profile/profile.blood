@@ -183,6 +183,7 @@ fn hold_profile(name: str, patience: u64 = 3_000_000_000) -> Option<i64> needs {
     make_private(folder)
     loop {
         let held = try_to_hold("$folder/held")
+        if held.is_some() { settle_backup(folder) }
         if held.is_some() || std.sys.Clock.now() >= until { return held }
         std.sys.Clock.sleep(std.time.millis(25))
     }

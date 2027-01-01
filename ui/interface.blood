@@ -980,6 +980,7 @@ body:has(#notice:not([hidden], .high)) :is(#history, #passwords) { max-height: c
     </section>
     <section aria-labelledby="of-privacy" tabindex="-1"><h2 id="of-privacy">Privacy</h2>
         <label class="tick"><input type="checkbox" name="quiet"><span>Block ads and trackers</span></label>
+        <label class="tick"><input type="checkbox" name="fakes"><span>Warn me about fake and dangerous websites<small>Compares with a list on this computer, which comes from GitHub twice a day. Nobody hears where you go. New ones may not be on it yet.</small></span></label>
         <div class="sites" id="allowed" hidden><p class="soft" id="allowed-of">These websites may show them:</p><div role="list" aria-labelledby="allowed-of"></div></div>
         <div class="sites" id="granted" hidden><p id="granted-of">When websites asked you, you said:</p><div role="list" aria-labelledby="granted-of"></div></div>
         <button class="choice" type="button" id="to-clear">Clear history and data</button>
@@ -988,6 +989,11 @@ body:has(#notice:not([hidden], .high)) :is(#history, #passwords) { max-height: c
     <section aria-labelledby="of-others" tabindex="-1" data-names="Firefox Chrome Edge Safari Opera Vivaldi Brave Arc favorites favourites"><h2 id="of-others">From another browser</h2>
         <button class="choice" type="button" id="to-bring">Import bookmarks</button>
         <button class="choice" type="button" id="to-csv">Import passwords</button>
+    </section>
+    <section id="backup" aria-labelledby="of-backup" tabindex="-1" data-names="export restore" hidden><h2 id="of-backup">Backup</h2>
+        <p class="soft">One file with your bookmarks, groups of tabs, spaces and settings. Passwords, sign-ins and history aren't in it. Keep a copy on another disk.</p>
+        <button class="choice" type="button" id="to-backup">Save a backup</button>
+        <button class="choice" type="button" id="from-backup">Bring back a backup</button>
     </section>
     <section aria-labelledby="of-downloads" tabindex="-1"><h2 id="of-downloads">Downloads</h2>
         <label class="tick"><input type="checkbox" name="ask-save"><span>Ask where to save each file</span></label>
@@ -5383,6 +5389,7 @@ async function draw_settings() {
     show('to-passwords', !is_private)
     show('to-csv', !is_private)
     show('plugins', is.plugins)
+    show('backup', is.backup)
     const unfolded = [...$('added').querySelectorAll('details[open]')].map(e => e.dataset.of)
     list_sites('added', (is.plugins ?? []).map(p => [p.name + (p.on ? '' : ' (off)'), `${p.newer ? 'There is a newer one. ' : ''}${p.source && `From ${p.source}`}`, !p.at && !p.panel ? '' : make('button', { className: 'choice', textContent: p.newer ? 'Update…' : 'Change', ariaLabel: `Change ${p.name}${p.on ? '' : ' (off)'}`, onclick({ target: b }) {
         const r = b.getBoundingClientRect()
@@ -5446,6 +5453,11 @@ function darken_pages() {
 $('to-clear').onclick = open_clear
 $('to-passwords').onclick = $('to-csv').onclick = open_passwords
 $('to-bring').onclick = () => bring_stars($('to-bring'))
+$('to-backup').onclick = () => {
+    const now = new Date, two = n => String(n).padStart(2, '0')
+    run('ui.backup', { day: `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}` })
+}
+$('from-backup').onclick = () => run('ui.restore')
 
 // --- The developer tools ---
 

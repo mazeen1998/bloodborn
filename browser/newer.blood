@@ -131,6 +131,7 @@ pub fn Browser.let_look(mut b: Browser, on: bool) needs { Machine } {
 pub fn Browser.look_for_newer(mut b: Browser) needs { Machine } {
     if b.profile.folder == "" || b.is_driven || !b.options.only_opens { return }
     b.newer.due = std.sys.Clock.now() + ASK_AGAIN
+    b.look_for_fakes()
     let known = b.newer_file()
     if known == "off" { return }
     b.look_for_plugins()
