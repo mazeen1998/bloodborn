@@ -10,6 +10,11 @@ Bloodborn is built on [Hemoglobin](https://github.com/G-man3207/Hemoglobin) 0.9.
 
 - **Cookie closer is built in.** When a website asks about cookies and offers a "Reject all" or "Only necessary" button, Bloodborn presses it. It never presses "Accept". Where a website offers no such button, the question stays for you to answer. To turn this off or remove it, open Settings, Plugins. It runs in every page, so it can read and change pages; the whole of it is [one short file](plugin/cookie-closer/main.js).
 - **Groups of tabs.** Right-click a tab and choose "Add to a new group". Give the group a name and a colour. A click on the name folds the group away, and another click brings it back. Drag tabs in and out of a group, or drag its name to move all of it. Groups work with the tabs on top and at the side, and they are there again after a restart.
+- **More ways to keep many tabs in order.**
+  - *Save a group for later*: right-click its name. Its tabs close, and "Saved groups" in the menu opens them again, also weeks later.
+  - *Put a whole group to sleep* to free its memory, or *move it* to another window or space. Both are in the same menu.
+  - *Choose several tabs* with Ctrl+click, or a stretch of them with Shift+click. Then group, move, drag or close them together.
+  - *Give a website its own group*: right-click a tab and choose "Always group". From then on its pages open in that group.
 - **A name, a logo, a command and folders of its own**, so that it can live beside Hemoglobin. The command is `bloodborn`, and what it keeps for you is in `~/.local/share/bloodborn`.
 - **Updates come from this repository**, signed with keys of this project.
 - **Only Linux for now**, on x86-64. The code for macOS and Windows is still in here, but nobody builds or tests it.
