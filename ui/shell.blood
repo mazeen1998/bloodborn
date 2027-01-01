@@ -2206,7 +2206,8 @@ priv fn Shell.give_files(mut s: Shell, mut b: hemo.Browser, paths: [str]) needs 
     if paths.is_empty() { return }
     if asker == BACKUP {
         let text = std.text.from_utf8_lossy(std.bytes.Bytes.into_vec(std.sys.Fs.read_regular_bounded(paths[0], hemo.MOST_OF_BACKUP) ?? std.bytes.Bytes.new()))
-        return s.tell(mut b, "notice", quote(b.bring_backup(text)))
+        let said = b.bring_backup(text)
+        return s.tell(mut b, "notice", quote(said))
     }
     if asker == STARS { return s.import_stars(mut b, "", if s.wants_folder { "${paths[0]}/Bookmarks.plist" } else { paths[0].clone() }) }
     let count = b.import_logins(std.sys.Fs.read_text(paths[0]) ?? "")
