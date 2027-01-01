@@ -29,8 +29,9 @@ test "bookmarks, groups, spaces and settings come back from a backup, and nothin
         }
         assert text.contains("= honey 0 Trip\n https://two.example/") && text.contains("Open tabs 2027-01-02\n https://one.example/")
         // Another computer, which is new.
+        let (first, second) = (text.clone(), text.clone())
         with_lab(true) { mut b =>
-            let said = b.bring_backup(text)
+            let said = b.bring_backup(first)
             assert "$said" == "New bookmarks: 2. New saved groups: 3. New spaces: 1. The settings come back when you start Bloodborn the next time."
             assert b.profile.stars.contains("https://pin.example/ Pin") && b.profile.stars.contains("[Work]")
             let work = [s.id for s in b.profile.spaces if s.name == "Work"]
@@ -46,7 +47,7 @@ test "bookmarks, groups, spaces and settings come back from a backup, and nothin
             b.profile.stars = ["https://s.example/ My own name", "https://mine.example/ Mine"]
             b.save_stars()
             b.later = [LaterGroup { id: 4, name: "Mine", pages: [("https://mine.example/", "")] }]
-            assert b.bring_backup(text).starts_with("New bookmarks: 1. New saved groups: 3.")
+            assert b.bring_backup(second).starts_with("New bookmarks: 1. New saved groups: 3.")
             assert b.profile.stars.contains("https://s.example/ My own name") && b.profile.stars.contains("https://mine.example/ Mine") && b.later[0].name == "Mine" && b.later[1].id == 5
             assert b.bring_backup("[x]").contains("no backup")
         }

@@ -217,6 +217,8 @@ pub struct Browser {
     later_dropped: Option<LaterGroup> = .None
     /// Websites that the user is warned of.
     fakes: Fakes = Fakes {}
+    /// What was open the times before, the last one at the end: `earlier.blood`.
+    earlier: Vec<Earlier> = []
     group_sites: Vec<GroupSite> = []
     /// All bookmarks as they were before somebody deleted a folder of them: `drop_folder`.
     dropped: Vec<str> = []
@@ -767,6 +769,7 @@ pub fn with_browser(move options: Options, body: (mut Browser) -> ()) -> Restart
             b.recall_downloads()
             b.recall_groups()
             b.recall_later()
+            b.recall_earlier()
             b.recall_fakes()
             b.recall_chip()
             // Before the network runs, or this would undo what Windows says there.
@@ -2474,7 +2477,7 @@ priv fn error_page(url: str, message: str, again: bool, print: Option<str> = .No
         ("This connection isn't safe", why, help)
     } else { ("This page can't be opened", message.clone(), advice(message)) }
     let link = if again && url.starts_with("http") { "<p><a href=\"$u\">Try again</a>" } else { "" }
-    if is_fake { link = "<p><a class=second href=\"$OPEN_FAKE\">Open it anyway</a>" }
+    if is_fake { link = "<p><a class=second style=\"margin-left: 0\" href=\"$OPEN_FAKE\">Open it anyway</a>" }
     if plain { link.push(" <a class=second href=\"$GO_PLAIN\">Open without encryption</a>") }
     if print is .Some(x) {
         hint = "Routers and printers often make their own certificates. Compare this code with the one on your device. Choose “Open it anyway” only if they match. Bloodborn will remember your choice until you quit."

@@ -1,0 +1,104 @@
+/// The tabs of earlier times, so that somebody who only followed a link once, and closed the browser again, still gets back what was open before. Each start adds what was
+/// open at the end of the time before to the file `earlier` of the profile. One whose pages are all in a newer one goes, and so does the oldest when there are many.
+namespace hemo
+
+@derive(bind.Pack)
+struct Earlier {
+    /// When that ended, in seconds since 1970. No two have the same.
+    when: i64
+    /// As `tabs_to_keep` has them: one without addresses stands between two windows.
+    tabs: Vec<PastTab>
+    /// Number, name and colour of their groups.
+    groups: Vec<(u32, str, str)>
+}
+
+@derive(bind.Pack)
+priv struct AllEarlier { format: u32, list: Vec<Earlier> }
+
+priv const EARLIER_FORMAT: u32 = 1
+const MOST_EARLIER: u64 = 12
+
+priv fn earlier_in(data: [u8]) -> Option<Vec<Earlier>> {
+    let x = (try unpack<AllEarlier>(data)).ok() ?? return .None
+    if x.format != EARLIER_FORMAT { return .None }
+    .Some([Earlier { when: e.when, tabs: [p.clone() for p in e.tabs if p.at < p.visits.len() || p.visits.is_empty()], groups: e.groups.clone() } for e in x.list])
+}
+
+/// The page that each of them showed.
+priv fn pages_of(tabs: Vec<PastTab>) -> Vec<str> { [p.visits[p.at].0.clone() for p in tabs if p.at < p.visits.len()] }
+
+/// What was open when the browser ended the last time comes to those of before.
+fn Browser.recall_earlier(mut b: Browser) needs { Machine } {
+    if !b.keeps_groups() { return }
+    b.earlier = b.profile.read_from("earlier", { data => earlier_in(data) }) ?? []
+    let tabs = [p.clone() for (p, _) in b.closed if p.was_open]
+    let pages = pages_of(tabs)
+    if pages.is_empty() { return }
+    let when = if (try std.sys.Fs.stat("${b.profile.folder}/tabs")) is .Ok(s) { s.modified.ns / SECOND.to_i64() } else { wall_seconds() }
+    for e in b.earlier { when = std.num.max(when, e.when + 1) }
+    let groups = [(g.id, g.name.clone(), g.colour.clone()) for g in b.groups if tabs.any({ p => p.group == g.id })]
+    b.earlier.retain({ e => !pages_of(e.tabs).all({ x => pages.contains(x) }) })
+    b.earlier.push(Earlier { when, tabs, groups })
+    while b.earlier.len() > MOST_EARLIER { let _ = b.earlier.try_remove(0) }
+    b.write_earlier()
+}
+
+priv fn Browser.write_earlier(mut b: Browser) needs { Machine } {
+    b.keep("${b.profile.folder}/earlier", pack(AllEarlier { format: EARLIER_FORMAT, list: b.earlier.clone() }))
+    b.news.push(.Tabs)
+}
+
+/// When each of them ended, and what its tabs are called, the newest first. Those whose pages are all open now are nothing to come back to.
+pub fn Browser.earlier_times(b: Browser) -> Vec<(i64, Vec<str>)> {
+    let out: Vec<(i64, Vec<str>)> = []
+    let open = [t.url.clone() for t in b.tabs if t.is_own()]
+    for k in 0..b.earlier.len() {
+        let e = b.earlier[b.earlier.len() - 1 - k]
+        if pages_of(e.tabs).all({ x => open.contains(x) }) { continue }
+        out.push((e.when, [(if p.visits[p.at].1 != "" { p.visits[p.at].1.clone() } else { p.visits[p.at].0.clone() }) for p in e.tabs if p.at < p.visits.len()]))
+    }
+    out
+}
+
+/// Opens the tabs of that time beside those that are there, but for pages that are open already.
+pub fn Browser.open_earlier(mut b: Browser, when: i64, window: u32) needs { Machine } {
+    let k = b.earlier.find_index({ e => e.when == when }) ?? return
+    let (groups, was) = (b.earlier[k].groups.clone(), b.active_in(window))
+    let open = [t.url.clone() for t in b.tabs if t.is_own()]
+    let tabs = [p.clone() for p in b.earlier[k].tabs if p.visits.is_empty() || !open.contains(p.visits[p.at].0)]
+    if b.tabs.len() + tabs.len() > MAX_TABS { b.news.push(.Notice("There is no room for so many tabs")); return }
+    // Their numbers may be those of others by now, both of the groups and of pages side by side.
+    let numbers: Vec<(u32, u32)> = []
+    for (id, name, colour) in groups {
+        if !tabs.any({ p => p.group == id }) { continue }
+        let new = b.add_group(name, colour, window)
+        // Before the next one comes it needs a tab, or it is gone again.
+        if new != 0 { b.closed.push((PastTab { visits: [], at: 0, group: new }, 0)) }
+        numbers.push((id, new))
+    }
+    let apart = b.take_number()
+    for p in mut tabs {
+        let was_in = p.group
+        p.group = if numbers.find_index({ x => x.0 == was_in }) is .Some(i) { numbers[i].1 } else { 0 }
+        if p.row != 0 { p.row = (p.row ^ apart.wrapping_mul(2654435761)) | 1 }
+    }
+    b.open_all_past(tabs, window, [])
+    b.closed.retain({ x => !(x.0.visits.is_empty() && x.0.group != 0) })
+    b.groups_changed()
+    // Nobody needs the empty one from which they came.
+    if b.active_in(window) != was && b.tab(was) is .Some(t) && b.tabs[t].is_fresh() && b.tabs[t].group == 0 { b.close_tab(was) }
+}
+
+pub fn Browser.drop_earlier(mut b: Browser, when: i64) needs { Machine } {
+    b.earlier.retain({ e => e.when != when })
+    b.write_earlier()
+}
+
+/// Forgets the tabs that have been at one of these addresses, or all of them.
+fn Browser.forget_earlier(mut b: Browser, all: bool, gone: Set<str>) needs { Machine } {
+    if b.earlier.is_empty() && !all || !b.keeps_groups() { return }
+    if all { b.earlier = [] }
+    for e in mut b.earlier { e.tabs.retain({ p => p.visits.is_empty() || !p.visits.any({ v => gone.contains(v.0) }) }) }
+    b.earlier.retain({ e => e.tabs.any({ p => !p.visits.is_empty() }) })
+    b.write_earlier()
+}

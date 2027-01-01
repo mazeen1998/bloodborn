@@ -1,6 +1,6 @@
 /// Warns of websites that take passwords or money from people, or spread harmful programs. Twice a day a window fetches two lists of their names, those of HaGeZi
-/// (https://github.com/hagezi/dns-blocklists, GPL-3.0), without cookies, and compares on this computer: nobody hears where the user goes. A page of such a website doesn't load,
-/// and nothing is sent there, until the user says that they want it all the same. The profile has the text file `fakes`, `on` or `off`, and in `fake-names` when the lists came,
+/// (https://github.com/hagezi/dns-blocklists, GPL-3.0), without cookies, and compares on this computer: nobody hears where the user goes. Nothing is sent to such a
+/// website until the user says that they want it all the same. Where another one leads there its server hears of the request, and what it answers is thrown away. The profile has the text file `fakes`, `on` or `off`, and in `fake-names` when the lists came,
 /// in seconds since 1970, and a mark for each name, in order, all of them numbers of 8 bytes.
 namespace hemo
 

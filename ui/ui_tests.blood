@@ -1705,6 +1705,16 @@ test "the menu of a group saves it for later, and the keys choose several tabs a
     assert wrong == "" && [n for n in 1..=3u32 if asked.any({ x => x.contains("\"ui.close\"") && x.contains("\"tab\":$n") })] == [1, 2]
 }
 
+test "the browser asks whether the last tabs shall open, and the menu has those of earlier times" {
+    let t = hemo.Tab { id: 1, page: 1, live: 1, url: "https://a.example/", title: "A", session: Map.new(), told: Set.new() }
+    let news: Vec<str> = ["{\"name\":\"state\",\"data\":${describe(0, [t], [], 1, false, false, false, [])}}", "{\"name\":\"last\",\"data\":[\"Sea\",\"Maps\",\"News\"]}", "{\"name\":\"bunches\",\"data\":${describe_bunches([], [], [], true, [(77, ["Sea", "Maps"])])}}"]
+    for (what, wanted) in [("$('open-last').click()", "\"ui.reopen\""), ("$('leave-last').click()", "\"ui.leave_last\""), ("earlier_rows()[0].click()", "\"ui.open_earlier\",\"params\":{\"when\":\"77\"}")] {
+        let html = INTERFACE.replace("run('ui.ready')", "run('ui.ready'); setTimeout(() => { asked_at = -9999; run('ui.says', { text: $('last').innerText }); $what }, 700)")
+        let (asked, wrong, _) = interface_told(news, [], [], 1500.0, "", 1, .None, 0, "{SIDE}", 600.0, 1.0, false, html)
+        assert "$wrong${asked.any({ x => x.contains(wanted) })}" == "true" && asked.any({ x => x.contains("Open your last 3 tabs again?") && x.contains("Sea, Maps and 1 more") })
+    }
+}
+
 test "a click on a cross that is still on its way closes that tab, and brings no other to the front" {
     let tabs = [hemo.Tab { id, page: 1, live: 1, url: "https://$id.example/", title: "T$id", session: Map.new(), told: Set.new() } for id in 1..=4u32]
     let state = "{\"name\":\"state\",\"data\":${describe(0, tabs, [], 1, false, false, false, [])}}"
@@ -2588,7 +2598,7 @@ test "a website that wants a folder gets it from the button that says so, and no
 priv fn settings_shown(allowed: str = "", grants: str = "") -> (str, Vec<(str, str)>) {
     let t = hemo.Tab { id: 1, page: 1, live: 1, url: "about:blank", title: "", has_settings: true, session: Map.new(), told: Set.new() }
     t.arrive(.Push, "about:blank", .None, 1)
-    let is = "{\"search\":\"https://duckduckgo.com/?q=%s\",\"quiet\":true,\"dark\":\"desktop\",\"night\":false,\"zoom\":100,\"home\":false,\"places\":true,\"reopens\":false,\"ask-save\":false,\"small\":false,\"newer\":true,\"guess\":false,\"allowed\":[$allowed],\"grants\":[$grants]}"
+    let is = "{\"search\":\"https://duckduckgo.com/?q=%s\",\"quiet\":true,\"dark\":\"desktop\",\"night\":false,\"zoom\":100,\"home\":false,\"places\":true,\"reopens\":\"ask\",\"ask-save\":false,\"small\":false,\"newer\":true,\"guess\":false,\"allowed\":[$allowed],\"grants\":[$grants]}"
     ("{\"name\":\"state\",\"data\":${describe(0, [t], [], 1, false, false, false, ["null"], "on")}}", [("\"ui.settings\"", is), ("\"ui.usual\"", "{\"is\":true}")])
 }
 
@@ -2812,7 +2822,7 @@ test "the settings have the place and the keyboard of a page, and what somebody 
     // From field to field with Tab, and with the arrows within a choice.
     for (keys, wanted) in [
         ("1→", "{\"what\":\"dark\",\"to\":\"light\"}"), ("2 ", "{\"what\":\"night\",\"to\":true}"), ("3→", "{\"how\":\"side\""), ("4 ", "\"bar\":true"),
-        ("5→", "{\"what\":\"zoom\",\"to\":\"105\"}"), ("6 ", "{\"what\":\"home\",\"to\":true}"), ("7 ", "{\"what\":\"places\",\"to\":false}"), ("8 ", "{\"what\":\"reopens\",\"to\":true}"),
+        ("5→", "{\"what\":\"zoom\",\"to\":\"105\"}"), ("6 ", "{\"what\":\"home\",\"to\":true}"), ("7 ", "{\"what\":\"places\",\"to\":false}"), ("8→", "{\"what\":\"reopens\",\"to\":\"on\"}"),
         ("9→", "{\"what\":\"search\",\"to\":\"https://www.google.com/search?q=%s\"}"), ("9→→→→→\thttps://a.example/%s\t", "{\"what\":\"search\",\"to\":\"https://a.example/%s\"}"),
         ("9\t ", "{\"what\":\"guess\",\"to\":true}"), ("9\t\t ", "{\"what\":\"quiet\",\"to\":false}"), ("9\t\t\t\n\t\t\t\t\n", "\"ui.clear\""),
         ("9\t\t\t\t\t\t\t ", "{\"what\":\"ask-save\",\"to\":true}"), ("9\t\t\t\t\t\t\t\t ", "{\"what\":\"small\",\"to\":true}"), ("9\t\t\t\t\t\t\t\t\t ", "{\"what\":\"newer\",\"to\":false}"),

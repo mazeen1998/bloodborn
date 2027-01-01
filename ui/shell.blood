@@ -226,6 +226,8 @@ priv struct Shell {
     dim: Vec<str> = []
     /// What the interface knows of the tabs, and of the frame that it has to be.
     told: str = ""
+    /// It asks whether the tabs of the last time shall open, until the user says so.
+    asks_last: bool = false
     /// The newer version that it knows of, and how an update to that goes.
     newer: str = ""
     /// The name of the plugin whose `plugin.json` is in front.
@@ -415,6 +417,7 @@ pub fn open(move options: hemo.Options, addresses: [str], move wishes: hemo.wind
             shells[0].begin(mut d, mut b, b.front())
             // An address from outside comes after them, to the front.
             if b.profile.reopens && !again && !has_agents { b.reopen_last() }
+            shells[0].asks_last = b.profile.asks_last && !again && !has_agents && !b.last_tabs().is_empty()
             for a in addresses { let _ = b.open_tab(a, true) }
             if b.tabs.is_empty() { shells[0].act(mut d, mut b, "new tab") }
             if again { shells[0].reopen(mut b, calm) }
@@ -1232,7 +1235,7 @@ priv fn Shell.follow(mut s: Shell, mut d: Desktop, mut b: hemo.Browser) needs { 
     if std.mem.replace(mut s.here, here.clone()) != here { s.tell(mut b, "here", here) }
     let extras = "[${std.text.join(["[${quote(name)},${quote(help)},${quote(plugin)}]" for (name, help, plugin) in b.extras()], ",")}]"
     if std.mem.replace(mut s.extras, extras.clone()) != extras { s.tell(mut b, "extras", extras) }
-    let bunches = describe_bunches(b.later_groups(), b.sites_with_groups(), b.other_windows(s.id), b.keeps_groups())
+    let bunches = describe_bunches(b.later_groups(), b.sites_with_groups(), b.other_windows(s.id), b.keeps_groups(), b.earlier_times(), b.profile.lists_places)
     if std.mem.replace(mut s.bunches, bunches.clone()) != bunches { s.tell(mut b, "bunches", bunches) }
     let panels = "[${std.text.join(["{\"plugin\":${quote(plugin)},\"name\":${quote(name)},\"title\":${quote(title)},\"hidden\":$hidden}" for (plugin, name, title, hidden) in b.buttons()], ",")}]"
     if std.mem.replace(mut s.panels, panels.clone()) != panels { s.tell(mut b, "panels", panels) }
@@ -1326,10 +1329,11 @@ priv fn describe(window: u32, tabs: [hemo.Tab], starred: [u32], active: u32, ful
 }
 
 /// The groups that wait, each with what its first pages are called, the websites that have one of their own, and the other windows. `can`: this one can keep any.
-priv fn describe_bunches(later: Vec<hemo.LaterGroup>, sites: Vec<str>, windows: Vec<(u32, str)>, can: bool) -> str {
+priv fn describe_bunches(later: Vec<hemo.LaterGroup>, sites: Vec<str>, windows: Vec<(u32, str)>, can: bool, earlier: Vec<(i64, Vec<str>)> = [], has_names: bool = true) -> str {
+    let times = ["{\"when\":\"$when\",\"tabs\":${names.len()},\"names\":[${std.text.join([quote(x) for x in names.slice(0, if has_names { std.num.min(names.len(), 2) } else { 0 })], ",")}]}" for (when, names) in earlier]
     let all = ["{\"id\":${g.id},\"name\":${quote(if g.name != "" { g.name } else { std.text.join([(if x.1 == "" { x.0.clone() } else { x.1.clone() }) for x in g.pages.slice(0, std.num.min(g.pages.len(), 2))], ", ") })},\"colour\":${quote(g.colour)},\"tabs\":${g.pages.len()}}" for g in later]
     let there = ["{\"id\":$id,\"title\":${quote(title)}}" for (id, title) in windows]
-    "{\"later\":[${std.text.join(all, ",")}],\"sites\":[${std.text.join([quote(x) for x in sites], ",")}],\"windows\":[${std.text.join(there, ",")}],\"can\":$can}"
+    "{\"later\":[${std.text.join(all, ",")}],\"sites\":[${std.text.join([quote(x) for x in sites], ",")}],\"windows\":[${std.text.join(there, ",")}],\"times\":[${std.text.join(times, ",")}],\"can\":$can}"
 }
 
 /// What stays at the side, for the interface, and the spaces.
@@ -1510,6 +1514,7 @@ priv fn serve(mut s: Shell, mut d: Desktop, mut b: hemo.Browser, name: str, p: s
             // An empty tab had the keyboard for its address, and it may be gone before this script ran: the tabs of the last time took its place, or the link that a Mac started us for.
             if !s.is_empty { s.focus(mut d, mut b, false) }
             s.tell_files(mut d, mut b)
+            if s.asks_last { s.tell(mut b, "last", "[${std.text.join([quote(if b.profile.lists_places { x } else { "" }) for x in b.last_tabs()], ",")}]") }
             for notice in [std.mem.take(mut s.early), b.profile_notice()] { if notice != "" { s.tell(mut b, "notice", quote(notice)) } }
         }
         "ui.cover" => {
@@ -1777,7 +1782,10 @@ priv fn serve(mut s: Shell, mut d: Desktop, mut b: hemo.Browser, name: str, p: s
                 return "{\"result\":${b.set_star(address, "", false, word(p, "folder").replace(" / ", "/"))}}"
             } else { b.forget(address) }
         }
-        "ui.reopen" => s.reopen(mut b)
+        "ui.reopen" => { s.asks_last = false; s.reopen(mut b) }
+        "ui.leave_last" => s.asks_last = false
+        "ui.open_earlier" => b.open_earlier((std.num.parse_u64(word(p, "when")) ?? 0).to_i64(), s.id)
+        "ui.drop_earlier" => b.drop_earlier((std.num.parse_u64(word(p, "when")) ?? 0).to_i64())
         "ui.file" => s.do_file(mut d, mut b, number(p.get_view("id")).to_u32(), word(p, "do"))
         // Files on their way into another program, if the desktop takes them from here.
         "ui.give_file" => if b.downloads.find_index({ x => x.id == number(p.get_view("id")).to_u32() && x.done }) is .Some(k) {
@@ -1938,7 +1946,7 @@ priv fn describe_settings(d: Desktop, b: hemo.Browser) -> str needs { Desk } {
         out.push("\"zoom\":${(b.profile.default_zoom * 100.0).round().to_u32()}")
         out.push("\"ask-save\":${b.profile.ask_save}")
         if std.os.windows() { out.push("\"card\":${b.profile.uses_card}") }
-        out.push("\"reopens\":${b.profile.reopens},\"places\":${b.profile.lists_places},\"small\":${b.has_small_links()},\"newer\":${b.looks_for_newer()},\"fakes\":${b.warns_of_fakes()},\"backup\":${b.may_back_up()}")
+        out.push("\"reopens\":\"${if b.profile.reopens { "on" } else if b.profile.asks_last { "ask" } else { "off" }}\",\"places\":${b.profile.lists_places},\"small\":${b.has_small_links()},\"newer\":${b.looks_for_newer()},\"fakes\":${b.warns_of_fakes()},\"backup\":${b.may_back_up()}")
         if can_guess { out.push("\"guess\":$guesses") }
         let plugins: Vec<str> = []
         for x in b.plugins {
@@ -1965,7 +1973,7 @@ priv fn change_setting(mut d: Desktop, mut b: hemo.Browser, what: str, on: bool,
             d.looks_new = true
         }
         "zoom" => return b.set_default_zoom(to)
-        "reopens" => b.reopen_at_start(on)
+        "reopens" => b.reopen_at_start(to)
         "places" => b.list_places(on)
         "home" => return b.set_home(on, b.profile.home_address.clone())
         "home-address" => return b.set_home(b.profile.home_button, to)

@@ -175,6 +175,8 @@ html:not(.side) #tabs > .tab { min-width: 92px; }
 }
 .tab:hover { background: var(--hover); }
 .tab[aria-selected=true] { background: var(--bar); color: var(--ink); }
+/* It stands beside the one in front: both show. */
+html:not(.side) .tab.shows:not([aria-selected=true]) { background: color-mix(in srgb, var(--bar) 60%, var(--strip)); color: var(--ink); }
 .tab span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tab button { width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: var(--corner-s); color: var(--soft); visibility: hidden; }
 .tab:hover button, .tab[aria-selected=true] button { visibility: visible; }
@@ -360,7 +362,7 @@ input::placeholder { color: var(--soft); }
 /* Above the page it keeps the place of the address, while that is in the middle of the window. */
 #slot { height: 32px; background: var(--field); }
 #row #slot { flex: 1; min-width: 0; margin: 0 6px; display: flex; border-radius: var(--corner); }
-html:not(.side) :is(#sheet, #panes, #bar > #slot, #faves, #here, #lists, #agents, #foot, #pull, #verge) { display: none; }
+html:not(.side) :is(#sheet, #bar > #slot, #faves, #here, #lists, #agents, #foot, #pull, #verge) { display: none; }
 .side #bar { position: fixed; left: 0; top: 0; bottom: 0; width: var(--wide); display: flex; flex-direction: column; padding: 8px; background: none; border: 0;
     --hover: color-mix(in srgb, var(--raised) 45%, transparent); --press: color-mix(in srgb, var(--raised) 80%, transparent); --field: color-mix(in srgb, var(--raised) 60%, transparent); }
 .side :is(.tab, #slot) { border-radius: var(--corner); }
@@ -696,14 +698,14 @@ html:not(.side) .fresh :is(#row:has(#home[hidden]) #reload, #home) { margin-righ
 .mac .zoom button { height: 22px; }
 
 /* It begins in the toolbar, where no page can draw. */
-#visitor, #offer, #plea, #passkey, #plugin, #told { left: var(--left); right: var(--right); top: calc(var(--top) - 5px); margin: 0 auto; width: 440px; max-width: min(100% - 32px, 100% - var(--left) - var(--right)); padding: var(--pad); border-top: 2px solid var(--red); }
+#visitor, #offer, #plea, #last, #passkey, #plugin, #told { left: var(--left); right: var(--right); top: calc(var(--top) - 5px); margin: 0 auto; width: 440px; max-width: min(100% - 32px, 100% - var(--left) - var(--right)); padding: var(--pad); border-top: 2px solid var(--red); }
 /* Leave the middle of a site's header free for its search. With the tabs at the side it is beside the address. */
 #offer { margin-inline-end: 8px; max-width: calc(100% - var(--left) - var(--right) - 16px); }
 .side:not(.away) #offer { margin-left: 8px; margin-right: auto; }
 #offer small { position: absolute; width: 0; height: 0; overflow: hidden; }
 /* The list says it as well. */
 body:has(#behind:not([hidden])) :is(#plea, #visitor.theirs) { display: none; }
-#visitor p, #offer p, #plea p, #passkey p { margin: 0; overflow-wrap: anywhere; }
+#visitor p, #offer p, #plea p, #last p, #passkey p { margin: 0; overflow-wrap: anywhere; }
 #plugin, #told { box-sizing: border-box; max-height: calc(100% - var(--top) - 40px); overflow: auto; outline: 0; }
 #plugin p { margin: 0; overflow-wrap: anywhere; }
 #plugin header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
@@ -738,7 +740,7 @@ body:has(#behind:not([hidden])) :is(#plea, #visitor.theirs) { display: none; }
 /* What else would do comes after what is here. */
 #passkey.own #key-say { order: 1; }
 #passkey.own .ends { order: 2; }
-#visitor b, #offer b, #plea b, #passkey b, #plugin b, #told b { display: block; margin: 6px 0; font: 600 var(--title); overflow-wrap: anywhere; }
+#visitor b, #offer b, #plea b, #last b, #passkey b, #plugin b, #told b { display: block; margin: 6px 0; font: 600 var(--title); overflow-wrap: anywhere; }
 
 #dialog, #crash, #pick, #clear, #caret, #restart, #many { left: var(--left); right: var(--right); top: calc(var(--top) + 12px); margin: 0 auto; max-width: min(100% - 32px, 100% - var(--left) - var(--right));
     /* A low window has less room than some of them need. */
@@ -758,7 +760,7 @@ body:has(#behind:not([hidden])) :is(#plea, #visitor.theirs) { display: none; }
 /* It is only there to be read. */
 #message:focus { outline: 0; }
 /* One question at a time: what somebody does themselves comes before what a website wants, and that before what we offer. */
-body:has(:is(#passkey, #crash):not([hidden])) #dialog.wish, body:has(#dialog:not([hidden])) :is(#visitor, #offer, #plea) { display: none; }
+body:has(:is(#passkey, #crash):not([hidden])) #dialog.wish, body:has(#dialog:not([hidden])) :is(#visitor, #offer, #plea, #last) { display: none; }
 #words { width: 220px; min-width: 0; }
 
 #dialog, #crash { width: 420px; padding: var(--pad); outline: 0; }
@@ -964,7 +966,11 @@ body:has(#notice:not([hidden], .high)) :is(#history, #passwords) { max-height: c
     </section>
     <section aria-labelledby="of-new" tabindex="-1"><h2 id="of-new">New tab</h2>
         <label class="tick"><input type="checkbox" name="places"><span>Show bookmarks and where I often go<small>Turn this off if others see your screen. The address bar still finds them as you type.</small></span></label>
-        <label class="tick"><input type="checkbox" name="reopens"><span>Open my last tabs when Bloodborn starts<small>Restores the windows and tabs of the last session at startup.</small></span></label>
+        <div class="pair"><span id="last-of">My last tabs, when Bloodborn starts</span><div class="choices" role="radiogroup" aria-labelledby="last-of">
+            <label><input type="radio" name="reopens" value="ask">Ask me</label>
+            <label><input type="radio" name="reopens" value="on">Open them</label>
+            <label><input type="radio" name="reopens" value="off">Leave them</label>
+        </div></div>
     </section>
     <section id="search" aria-labelledby="of-search" tabindex="-1"><h2 id="of-search">Search</h2>
         <div><div class="pair"><span id="engine-of">Search with</span><div class="choices" id="engines" role="radiogroup" aria-labelledby="engine-of">
@@ -1091,6 +1097,11 @@ body:has(#notice:not([hidden], .high)) :is(#history, #passwords) { max-height: c
     <b id="wants"></b>
     <p class="soft" id="there"></p>
     <div class="ends"><button class="choice" type="button" id="skip">Not now</button><button class="choice main" type="button" id="help">Show</button></div>
+</section>
+<section class="sheet" id="last" role="alert" aria-labelledby="last-title" hidden>
+    <b id="last-title"></b>
+    <p class="soft" id="last-names"></p>
+    <div class="ends"><label class="tick"><input type="checkbox" id="last-always"><span>Don't ask again</span></label><button class="choice" type="button" id="leave-last">No</button><button class="choice main" type="button" id="open-last">Open them</button></div>
 </section>
 <section class="sheet" id="plugin" role="dialog" hidden>
     <header><i class="tile" id="plugin-tile" aria-hidden="true"></i><div><b id="plugin-title"></b><p class="soft" id="plugin-from"></p></div></header>
@@ -1372,6 +1383,7 @@ function draw() {
     draw_visitor()
     draw_offer(t?.offer ?? here)
     draw_plea()
+    draw_last()
     draw_find(t)
     draw_print(t)
     tools?.draw(t)
@@ -1690,9 +1702,9 @@ function cover() {
         const r = $(id).getBoundingClientRect()
         return [r.x, r.y, r.width, r.height]
     })
-    const rects = is_modal() ? [[0, 0, innerWidth, innerHeight]] : [...side && !$('bar').hidden ? around(left, high, edge) : places(['bar']), ...between, ...places(['visitor', 'offer', 'plea', 'passkey', 'logins', 'suggest', 'find', 'print', 'dialog', 'crash', 'notice', 'tools'])]
+    const rects = is_modal() ? [[0, 0, innerWidth, innerHeight]] : [...side && !$('bar').hidden ? around(left, high, edge) : places(['bar']), ...between, ...places(['visitor', 'offer', 'plea', 'last', 'passkey', 'logins', 'suggest', 'find', 'print', 'dialog', 'crash', 'notice', 'tools'])]
     // Whoever clicks right after a question came or moved means what was below the mouse until then.
-    const boxes = JSON.stringify(places(['visitor', 'offer', 'plea', 'passkey', 'dialog']))
+    const boxes = JSON.stringify(places(['visitor', 'offer', 'plea', 'last', 'passkey', 'dialog']))
     if (boxes !== stood) stood = boxes, asked_at = performance.now()
     const [right, below] = tools?.room() ?? [0, 0], next = { left, top, edge, tab: state.active, right, below, rects, glass: places(['glass']) }, text = JSON.stringify(next)
     for (const [name, size] of [['--left', begins], ['--end', end], ['--edge', edge], ['--right', end + right], ['--below', edge + below], ['--first', left]]) root.style.setProperty(name, size + 'px')
@@ -1829,8 +1841,10 @@ pull.onkeydown = e => {
 // --- Pages beside each other ---
 
 const GAP = 8
-/// The tabs that are one row at the side with this one.
-const row_of = t => side && t?.row ? state.tabs.filter(x => x.row === t.row) : t ? [t] : []
+/// Whether pages can be beside each other here: in a window of the user that has room for them.
+const has_rows = () => !!KEPT && innerWidth >= LEAST
+/// The tabs that are one row with this one.
+const row_of = t => has_rows() && t?.row ? state.tabs.filter(x => x.row === t.row) : t ? [t] : []
 /// Where the pages are that show, from the left to the right. The window finds the same places: `rows.blood`.
 function pages() {
     const [left, , edge] = page_at(), row = row_of(tab()), all = innerWidth - left - edge
@@ -1884,12 +1898,12 @@ function new_line() {
 const BESIDE = 'Side by side with this page'
 const is_page = t => !!t && !is_drawn(t) && !t.print
 /// Whether a tab can stand beside others.
-const can_stand = t => side && is_page(t)
+const can_stand = t => has_rows() && is_page(t)
 /// Whether this one can come to those that show.
 const can_join = t => can_stand(t) && can_stand(tab()) && !row_of(tab()).includes(t) && row_of(tab()).length < 4
 /// Where a tab would stand that somebody lets go of there: at the left or at the right of a page.
 function zone_at(x, y, id) {
-    const all = pages(), top = page_at()[1], p = side && y > top && all.find(p => x >= p.x && x < p.x + p.wide)
+    const all = pages(), top = page_at()[1], p = has_rows() && y > top && all.find(p => x >= p.x && x < p.x + p.wide)
     if (!p || p.t.id === id || !can_stand(p.t) || all.filter(p => p.t.id !== id).length > 3) return null
     const far = Math.min(p.wide * 0.35, 260), left = x < p.x + far
     return left || x > p.x + p.wide - far ? { beside: p.t.id, left, x: left ? p.x : p.x + p.wide / 2, wide: p.wide / 2 } : null
@@ -2198,7 +2212,7 @@ function ways_to_group(t) {
         ...g ? [['Take out of its group', '', () => run('ui.ungroup', { tab: t.id })]] : [], ...way_of_site(t, g)]
 }
 /// The groups that wait, the websites that have one of their own, and the other windows.
-let bunches = { later: [], sites: [], windows: [], can: false }
+let bunches = { later: [], sites: [], windows: [], times: [], can: false }
 hemo.on('bunches', now => { bunches = now })
 /// What a website is called that can have a group of its own.
 const site_for_group = t => { try { const u = new URL(t.url); return /^https?:$/.test(u.protocol) ? u.host.replace(/^www\./, '') : '' } catch { return '' } }
@@ -2235,6 +2249,20 @@ const later_rows = () => [...bunches.later].reverse().map(g => {
     return e
 })
 const saved_groups = () => bunches.later.length ? [['Saved groups', '›', later_rows()]] : []
+/// The tabs of earlier times, the newest first: what two of them are called, and when that was. A click opens them, and the cross forgets them.
+const time_of = when => { const d = new Date(when * 1000), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5), at = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); return days < 1 ? at : days === 1 ? `Yesterday ${at}` : d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' ' + at }
+const named_tabs = (names, count) => { const known = names.filter(x => x).slice(0, 2), more = count - known.length; return !known.length ? (count === 1 ? '1 tab' : `${count} tabs`) : known.join(', ') + (more > 0 ? ` and ${more} more` : '') }
+const earlier_rows = () => bunches.times.map(t => {
+    const e = line(named_tabs(t.names, t.tabs), time_of(t.when))
+    e.setAttribute('role', 'menuitem')
+    e.insertAdjacentHTML('beforeend', `<span class="forget end" title="Delete (Delete)">${drawing(SMALL_CROSS)}</span>`)
+    e.onclick = c => {
+        close_sheet()
+        run(c.target.closest('.forget') ? 'ui.drop_earlier' : 'ui.open_earlier', { when: t.when })
+    }
+    return e
+})
+const earlier_times = () => bunches.times?.length ? [['Earlier sessions', '›', earlier_rows()]] : []
 
 /// The other browsers on this computer: what a page that doesn't work here opens in.
 let others = []
@@ -3283,7 +3311,8 @@ async function look() {
         offers = [{ ...known, url: r.go.to, title: whole, names: known?.title, is_whole: true }, ...offers.filter(o => o !== known)]
         complete()
     }
-    if (n) offers.unshift({ is_last: true, url: '', title: n === 1 ? 'Reopen the last tab' : `Reopen the last ${n} tabs`, names: r.last.filter(x => x).join(', ') })
+    // The question says it already.
+    if (n && !last) offers.unshift({ is_last: true, url: '', title: n === 1 ? 'Reopen the last tab' : `Reopen the last ${n} tabs`, names: r.last.filter(x => x).join(', ') })
     // Whoever is new here has nothing to go to yet, but maybe in another browser.
     if (!text && !offers.length && tab()?.fresh && !is_private && !r.bare) {
         const all = await run('ui.others')
@@ -3414,7 +3443,7 @@ function take(offer, apart) {
         else leave_address()
         return offer.act()
     }
-    if (offer.is_last) run('ui.reopen')
+    if (offer.is_last) last = null, run('ui.reopen')
     else if (offer.tab && beside) run('ui.beside', { tab: offer.tab, to: beside })
     else if (offer.tab && !apart) run('select', { tab: offer.tab })
     else if (is_pinned(offer) && !apart && !beside) run('ui.open_pin', { what: url, folder: offer.folder })
@@ -3765,6 +3794,7 @@ function bar_menu(x, y) {
         ['Reopen closed tab', 'Ctrl+Shift+T', state.can_reopen && press('reopen')],
         ['Find a tab', 'Ctrl+Shift+A', state.tabs.length > 1 && press('find tab')],
         ...saved_groups(),
+        ...earlier_times(),
         ...places.length ? [null, ...places] : [],
         null,
         ...can.includes('minimize') ? [['Minimize', on_mac ? 'Ctrl+M' : '', () => act_on_frame('minimize')]] : [],
@@ -3783,6 +3813,8 @@ function entries(quiet, menu = false) {
         ...state.can_reopen ? [['Reopen closed tab', 'Ctrl+Shift+T', press('reopen')]] : [],
         ...state.tabs.length > 1 ? [['Find a tab', 'Ctrl+Shift+A', press('find tab')]] : [],
         ...menu ? saved_groups() : [],
+        ...menu ? earlier_times() : [],
+        ...menu && can_stand(tab()) ? row_of(tab()).length > 1 ? [['End split screen', '', () => run('ui.alone', { tab: state.active })]] : [['Split screen', '', () => ask('beside')]] : [],
         null,
         pin_of(tab()) ? ['Unpin this page', '', () => unpin(pin_of(tab()))] : [star_text(tab()), 'Ctrl+D', can_star(tab()) && press('bookmark')],
         ['Bookmarks', 'Ctrl+Shift+O', open_bookmarks],
@@ -3795,11 +3827,12 @@ function entries(quiet, menu = false) {
         zoom_row(),
         ...state.film ? [['Film in the small window', '', press('little')]] : [],
         // Whoever does what a website asks for shouldn't allow them everywhere.
-        ...can_choose(quiet) ? [[`${quiet.on ? 'Allow' : 'Block'} ads and trackers on ${quiet.site}`, '', () => run('ui.quiet_here', { on: !quiet.on })]] : [],
+        ...can_choose(quiet) ? [[`${quiet.on ? 'Stop blocking' : 'Block'} ads on ${quiet.site}`, '', () => run('ui.quiet_here', { on: !quiet.on })]] : [],
         ...of_side(),
         ...tab()?.captures ? [stop_captures()] : [],
         ...tab()?.agent?.is === 'own' ? [['Put behind this window', '', put_behind]] : [],
-        ...tab()?.agent ? [has_agent(tab()) ? ['Send the agent away', '', send_away] : ['Let an agent into this tab', '', () => let_in({ tab: state.active, site: tab().agent.site }, true)]] : [],
+        // Who never had one needs no word about them here. The field at the side finds it all the same.
+        ...tab()?.agent && (!menu || knows_agents) ? [has_agent(tab()) ? ['Send the agent away', '', send_away] : ['Let an agent into this tab', '', () => let_in({ tab: state.active, site: tab().agent.site }, true)]] : [],
         null,
         ['Save', 'Ctrl+S', can_save(tab()) && press('save')],
         ['Print', 'Ctrl+P', !is_drawn(tab()) && press('print')],
@@ -4086,6 +4119,8 @@ knows_who_comes($('offer'))
 // --- Agents ---
 
 /// The user let one in, or it showed them the tab.
+/// An agent was in a tab of this window, or asked for that.
+let knows_agents = false
 const has_agent = t => /^(in|own|alone)$/.test(t?.agent?.is)
 let quiet_from = 0
 function draw_agent(a) {
@@ -4152,6 +4187,26 @@ function draw_plea() {
     $('wants').textContent = t?.asks ? `“${t.asks}”` : 'Please have a look.'
     $('there').textContent = t ? [t.title, host_of(t.url)].filter((x, i) => x && x !== t.url).join(' · ') : ''
 }
+/// What the tabs of the last time are called, until the user says whether those shall open.
+let last = null
+function draw_last() {
+    show('last', last && ['visitor', 'offer', 'plea'].every(id => $(id).hidden) && !asked_key)
+    if (!last) return
+    $('last-title').textContent = last.length === 1 ? 'Open your last tab again?' : `Open your last ${last.length} tabs again?`
+    $('last-names').textContent = named_tabs(last, last.length)
+    show('last-names', last.some(x => x))
+}
+hemo.on('last', now => { last = now.length ? now : null; asked_at = performance.now(); draw() })
+function answer_last(yes) {
+    if (!last) return
+    last = null
+    if ($('last-always').checked) set('reopens', yes ? 'on' : 'off')
+    run(yes ? 'ui.reopen' : 'ui.leave_last')
+    if (!yes) notify('They are in the menu, under Earlier sessions.')
+    draw()
+}
+$('open-last').onclick = () => { if (!is_early()) answer_last(true) }
+$('leave-last').onclick = () => { if (!is_early()) answer_last(false) }
 const host_of = url => /^https?:\/\/([^/?#]*)/.exec(url)?.[1] ?? ''
 $('help').onclick = () => { if (!is_early()) run('ui.show_tab', { tab: pleads()?.id }), to_page() }
 $('skip').onclick = () => { if (!is_early()) run('ui.decline', { tab: pleads()?.id }) }
@@ -4163,6 +4218,7 @@ hemo.on('behind', all => {
     behind = all
     draw_visitor()
     draw_plea()
+    draw_last()
     draw_agents()
     cover()
     const list = $('theirs'), old = new Map([...list.children].map(e => [+e.dataset.id, e]))

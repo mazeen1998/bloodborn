@@ -1037,6 +1037,8 @@ const ICON: u32 = 0xFFFF_FFFF
 fn Browser.load_icon(mut b: Browser, id: u32, number: u32, address: str) {
     let t = b.tab(id) ?? return
     if b.tabs[t].icon_url == address || address.len() > MAX_ICON { return }
+    // What we show in the place of a page has none, and asking for it would reach a server that the user is warned of.
+    if b.page(number) is .Some(i) && b.pages[i].is_error { return }
     b.tabs[t].icon_url = address.clone()
     // Nobody sees it, unless there is a window later: `come_out`.
     if !b.options.window { return }

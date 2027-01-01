@@ -200,17 +200,24 @@ pub fn Browser.last_tabs(b: Browser) -> Vec<str> { [(if p.visits[p.at].1 != "" {
 /// looks at them.
 pub fn Browser.reopen_last(mut b: Browser) needs { Machine } {
     let all = [p.clone() for (p, _) in b.closed if p.was_open]
-    let (drafts, place) = (std.mem.take(mut b.options.restart.drafts), 0u64)
+    let drafts = std.mem.take(mut b.options.restart.drafts)
     b.forget_last()
-    let (window, shown) = (b.front(), 0u32)
+    let front = b.front()
+    b.open_all_past(all, front, drafts)
+}
+
+/// Opens these, the first ones in this window. What somebody had written into them is in `drafts`, with the place of each.
+fn Browser.open_all_past(mut b: Browser, all: Vec<PastTab>, first: u32, drafts: Vec<(u64, Draft)>) needs { Machine } {
+    let (window, shown, place, is_next) = (first, 0u32, 0u64, false)
     b.sorts_later = true
     for p in all {
         if p.visits.is_empty() {
-            if shown != 0 { b.select(shown) }
+            if shown != 0 { b.select(shown); is_next = true }
             shown = 0
-            window = b.add_front(.None)
             continue
         }
+        // Only once there is something for it.
+        if is_next { window = b.add_front(.None); is_next = false }
         let id = b.open_past(p, false, 0, window)
         if drafts.find_index({ x => x.0 == place }) is .Some(k) && b.tab(id) is .Some(t) && drafts[k].1.fits(b.tabs[t]) {
             b.tabs[t].draft = .Some(drafts[k].1.clone())

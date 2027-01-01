@@ -67,11 +67,13 @@ test "tabs beside each other are one row, show together, and share the width" {
             b.reopen()
             two = b.active_in(window)
             assert rows_of(b, window) == "[one *two] five four three | 760 240" && b.last_heard(first).0 == .Some(true)
-            // With the tabs above the page only one shows, and they are together again at the side.
+            // Wherever the tabs are.
             b.show_side(false)
-            assert !b.is_shown(one) && b.pages_beside(window).len() == 1 && b.last_heard(first).0 == .Some(false)
+            assert b.is_shown(one) && rows_of(b, window) == "[one *two] five four three | 760 240" && b.put_beside(five, two, false)
+            b.leave_row(five)
+            b.select(two)
             b.show_side(true)
-            assert b.is_shown(one) && b.last_heard(first).0 == .Some(true)
+            assert b.is_shown(one) && rows_of(b, window) == "[one *two] five four three | 760 240"
             b.give_room(window, false)
             assert !b.is_shown(one) && b.view_of(one).width == 1008.0
             b.give_room(window, true)

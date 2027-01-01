@@ -1,0 +1,84 @@
+/// The tabs of earlier times, as somebody finds them in the menu.
+namespace hemo
+
+/// The browser ends with these tabs, and begins again: none of them is open, and it knows what was.
+priv fn Browser.begin_again(mut b: Browser) needs { Machine } {
+    b.save_tabs()
+    b.let_keep()
+    for id in [t.id for t in b.tabs] { b.close_tab(id) }
+    b.closed = b.profile.past_tabs()
+    b.recall_earlier()
+    b.let_keep()
+}
+
+/// Opens a tab of this name, as somebody would who followed a link.
+priv fn Browser.follow_to(mut b: Browser, name: str) -> u32 needs { Machine } {
+    let address = "https://$name.example/"
+    let (id, _) = b.pretend_tab(address)
+    let t = b.tab(id) ?? return 0
+    b.tabs[t].arrive(.Push, address, .None, 1)
+    b.tabs[t].visits[b.tabs[t].at].title = name.clone()
+    id
+}
+
+priv fn names_of_earlier(b: Browser) -> Vec<str> { [std.text.join(names, " ") for (_, names) in b.earlier_times()] }
+
+test "whoever opened only a link since then still gets the tabs of the time before" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        with_lab(true) { mut b =>
+            let _ = b.follow_to("one")
+            let (two, three) = (b.follow_to("two"), b.follow_to("three"))
+            let trip = b.group_tab(two)
+            b.change_group(trip, "Trip", "honey")
+            let _ = b.group_tab(three, trip)
+            b.begin_again()
+            assert names_of_earlier(b) == ["one two three"] && b.last_tabs().len() == 3
+            // They don't want them, and follow one link.
+            let _ = b.follow_to("link")
+            b.begin_again()
+            assert names_of_earlier(b) == ["link", "one two three"] && b.last_tabs() == ["link"]
+            // The number of their group belongs to another one by now.
+            let other = b.follow_to("other")
+            let new = b.group_tab(other)
+            b.change_group(new, "Other", "sky")
+            let front = b.front()
+            let first = b.earlier[0].when
+            b.open_earlier(first, front)
+            assert [t.title.clone() for t in b.tabs] == ["other", "one", "two", "three"]
+            let (x, y) = (b.tabs[2].group, b.tabs[0].group)
+            assert x != 0 && x != y && b.tabs[3].group == x && b.tabs[1].group == 0 && b.groups.any({ g => g.id == x && g.name == "Trip" && g.colour == "honey" })
+            // What is open now is nothing to come back to, and a time with all of it takes its place.
+            assert names_of_earlier(b) == ["link"]
+            b.begin_again()
+            assert names_of_earlier(b) == ["other one two three", "link"]
+            // A page that is open already doesn't come twice.
+            let _ = b.follow_to("one")
+            let last = b.earlier[1].when
+            b.open_earlier(last, front)
+            assert b.tabs.len() == 4
+            let gone = b.earlier[0].when
+            b.drop_earlier(gone)
+            assert b.earlier.len() == 1
+            // Clearing the history takes them along, in the file as well.
+            b.forget_history(0)
+            b.let_keep()
+            b.earlier = []
+            b.recall_earlier()
+            assert b.earlier.len() == 0
+        }
+    } }
+}
+
+test "a time that had several windows has them again" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        with_lab(true) { mut b =>
+            for _ in 0..20 { let _ = b.follow_to("x${b.take_number()}"); b.begin_again() }
+            assert b.earlier.len() == MOST_EARLIER
+            let front = b.front()
+            let count = b.windows()
+            b.earlier.push(Earlier { when: 7, tabs: [PastTab { visits: [("https://a.example/", "a", 0.0)], at: 0 }, PastTab { visits: [], at: 0 }, PastTab { visits: [("https://b.example/", "b", 0.0)], at: 0 }], groups: [] })
+            b.open_earlier(7, front)
+            assert b.tabs.len() == 2 && b.tabs[0].window != b.tabs[1].window && b.windows() == count + 1
+        }
+    } }
+}
