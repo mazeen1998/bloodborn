@@ -13,7 +13,7 @@ priv const BACKUP_SETTINGS: [str; 17] = [
 pub const MOST_OF_BACKUP: u64 = 64 * 1024 * 1024
 
 fn backup_text(about: str, parts: [(str, str)]) -> str {
-    let out = ["$BACKUP_HEAD, $about\n"]
+    let out: Vec<str> = ["$BACKUP_HEAD, $about\n"]
     for (name, text) in parts {
         if text.trim() == "" { continue }
         out.push("== $name\n")
@@ -66,7 +66,7 @@ pub fn Browser.save_backup(mut b: Browser, day: str) needs { Machine } {
     b.profile.read_stars()
     let later = b.later_groups()
     later.append_move(b.open_as_later(today))
-    let parts = [
+    let parts: Vec<(str, str)> = [
         ("bookmarks", std.text.join(b.profile.stars, "\n")), ("spaces", text_of_spaces(b.profile.spaces)),
         ("groups", text_of_later(later)), ("group-sites", text_of_group_sites(b.group_sites)),
     ]
@@ -101,7 +101,7 @@ pub fn Browser.bring_backup(mut b: Browser, text: str) -> str needs { Machine } 
     if !settings.is_empty() { b.keep("${b.profile.folder}/restore", std.bytes.of_str(backup_text(VERSION, settings)), 0, .Some(.Stable)) }
     b.sort_out()
     b.news.push(.Tabs)
-    let out = ["New bookmarks: $new_stars. New saved groups: $new_groups."]
+    let out: Vec<str> = ["New bookmarks: $new_stars. New saved groups: $new_groups."]
     if new_spaces > 0 { out.push(" New spaces: $new_spaces.") }
     if !settings.is_empty() { out.push(" The settings come back when you start Bloodborn the next time.") }
     std.text.join(out, "")
