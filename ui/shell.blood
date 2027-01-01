@@ -1765,7 +1765,7 @@ priv fn serve(mut s: Shell, mut d: Desktop, mut b: hemo.Browser, name: str, p: s
             return "{\"result\":[${std.text.join(found, ",")}]}"
         }
         "ui.stop_captures" => b.stop_captures(number(p.get_view("tab")).to_u32())
-        "ui.others" => return "{\"result\":[${std.text.join([quote(x) for x in hemo.browsers_here()], ",")}]}"
+        "ui.others" => return "{\"result\":[${std.text.join([quote(x) for x in hemo.other_browsers()], ",")}]}"
         "ui.import_stars" => {
             let from = word(p, "from")
             let is_shut = hemo.is_shut(from)
