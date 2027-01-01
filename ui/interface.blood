@@ -4191,21 +4191,22 @@ function draw_plea() {
     $('there').textContent = t ? [t.title, host_of(t.url)].filter((x, i) => x && x !== t.url).join(' · ') : ''
 }
 /// What the tabs of the last time are called, until the user says whether those shall open.
-let last = null
+let lately = null
 function draw_last() {
-    show('last', last && ['visitor', 'offer', 'plea'].every(id => $(id).hidden) && !asked_key)
-    if (!last) return
-    $('last-title').textContent = last.length === 1 ? 'Open your last tab again?' : `Open your last ${last.length} tabs again?`
-    $('last-names').textContent = named_tabs(last, last.length)
-    show('last-names', last.some(x => x))
+    show('last', lately && ['visitor', 'offer', 'plea'].every(id => $(id).hidden) && !asked_key)
+    if (!lately) return
+    $('last-title').textContent = lately.length === 1 ? 'Open your last tab again?' : `Open your last ${lately.length} tabs again?`
+    $('open-last').textContent = lately.length === 1 ? 'Open it' : 'Open them'
+    $('last-names').textContent = named_tabs(lately, lately.length)
+    show('last-names', lately.some(x => x))
 }
-hemo.on('last', now => { last = now.length ? now : null; asked_at = performance.now(); draw() })
+hemo.on('last', now => { lately = now.length ? now : null; asked_at = performance.now(); draw() })
 function answer_last(yes) {
-    if (!last) return
-    last = null
+    if (!lately) return
+    lately = null
     if ($('last-always').checked) set('reopens', yes ? 'on' : 'off')
     run(yes ? 'ui.reopen' : 'ui.leave_last')
-    if (!yes) notify('They are in the menu, under Earlier sessions.')
+    if (!yes) notify('Still in the menu, under Earlier sessions.')
     draw()
 }
 $('open-last').onclick = () => { if (!is_early()) answer_last(true) }
