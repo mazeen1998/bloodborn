@@ -1716,6 +1716,16 @@ test "the browser asks whether the last tabs shall open, and the menu has those 
     }
 }
 
+test "split screen offers the other tabs first, with the tabs on top as well" {
+    let tabs = [hemo.Tab { id, page: 1, live: 1, url: "https://$id.example/", title: "T$id", session: Map.new(), told: Set.new() } for id in 1..=3u32]
+    let state = "{\"name\":\"state\",\"data\":${describe(0, tabs, [], 1, false, false, false, [])}}"
+    let here = describe_place(hemo.Suggestion { url: "https://1.example/", title: "T1", tab: 1 })
+    let html = INTERFACE.replace("run('ui.ready')", "run('ui.ready'); setTimeout(() => ask('beside'), 1700); setTimeout(() => { run('ui.says', { text: $('suggest').innerText }); $('suggest').querySelector('.row').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })) }, 2200)")
+    let (asked, wrong, _) = interface_told([state], [("\"ui.suggest\"", "{\"go\":null,\"found\":[$here],\"last\":[]}")], [], 2000.0, "", 1, .None, 0, "{SIDE}", 600.0, 1.0, false, html)
+    assert "$wrong${asked.any({ x => x.contains("\"ui.says\"") && x.contains("T2") && x.contains("T3") && !x.contains("T1") })}" == "true"
+    assert asked.any({ x => x.contains("\"ui.beside\",\"params\":{\"tab\":2,\"to\":1}") })
+}
+
 test "a click on a cross that is still on its way closes that tab, and brings no other to the front" {
     let tabs = [hemo.Tab { id, page: 1, live: 1, url: "https://$id.example/", title: "T$id", session: Map.new(), told: Set.new() } for id in 1..=4u32]
     let state = "{\"name\":\"state\",\"data\":${describe(0, tabs, [], 1, false, false, false, [])}}"

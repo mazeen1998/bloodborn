@@ -3322,7 +3322,7 @@ async function look() {
         offers = all.map(from => ({ from, url: '', title: `Bring your ${from === 'Arc' ? 'spaces and pinned tabs' : 'bookmarks'} from ${from}`, names: '' }))
         offers.push(all.length ? { url: '', title: 'Import passwords from a CSV file', act: open_passwords, sign: 'key' } : { url: '', title: 'Bring your bookmarks', names: 'in a file from another browser', act: () => run('ui.import_stars'), sign: 'star' })
     }
-    if (side) add_own(text)
+    if (side || asking === 'beside') add_own(text)
     else offers.splice(offers.filter(o => o.is_typed || o.is_whole).length, 0, ...acts_in(plugin_acts(), text)), offers = offers.filter(o => !text || o.tab !== state.active).slice(0, 10)
     chosen = r.go ? 0 : -1
     draw_offers()
@@ -3340,7 +3340,7 @@ function acts_in(all, text) {
     return text.length < 2 ? [] : all.filter(c => c?.[2] && name.split(/\s+/).every(w => `${c[0]} ${c[3] ?? OTHER_NAMES[c[0]] ?? ''}`.toLowerCase().split(' ').some(x => x.startsWith(w)))).slice(0, 3)
         .map(([title, keys, act]) => ({ url: '', title, keys, act }))
 }
-/// At the side the field also finds what is open in this window, and what the browser can do, by its name.
+/// At the side the field also finds what is open in this window, and what the browser can do, by its name. So does the one for a page beside this one, wherever the tabs are.
 function add_own(text) {
     const words = text.toLowerCase().split(/\s+/), first = offers.filter(o => o.is_typed || o.is_whole), is_beside = asking === 'beside'
     const others = offers.filter(o => !first.includes(o) && o.tab !== state.active && !(is_beside && o.tab && !can_join(state.tabs.find(t => t.id === o.tab)))).map(o => ({ ...o, icon: pin_of(o)?.icon || o.icon }))
