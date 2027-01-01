@@ -45,6 +45,7 @@ test "a group waits out of sight until somebody opens it again, also the next ti
             assert !b.open_later(9, window) && b.open_later(1, window) && b.later_groups().is_empty()
             assert names_as_text(b, window) == "one four *two.My work three.My work" && b.groups_of(window)[0].colour == "honey"
             // The one that doesn't show hasn't loaded.
+            b.wake_tab()
             assert b.tabs.count({ t => t.is_asleep }) == 1
             let id = b.save_for_later(b.groups_of(window)[0].id)
             b.drop_later(id)
@@ -120,9 +121,9 @@ test "several tabs go into a group, to another place, and to another window at o
             let other = b.front()
             assert other != window && names_as_text(b, window) == "*one two four six" && names_as_text(b, other) == "*three.G five.G" && b.other_windows(other).len() == 1
             b.move_tabs([ids[4], ids[0]], window)
-            assert names_as_text(b, other) == "*three.G" && names_as_text(b, window) == "*one two four six five"
+            assert names_as_text(b, other) == "*three.G" && names_as_text(b, window) == "one two four six *five"
             b.move_tabs([ids[0], ids[5]], other)
-            assert names_as_text(b, other) == "three.G *one six" && names_as_text(b, window).contains("two four five".replace("two", if b.active_in(window) == ids[1] { "*two" } else { "two" }))
+            assert names_as_text(b, other) == "three.G *one six" && names_as_text(b, window) == "two four *five"
             // All of a window have one already, and nobody goes to one that isn't there.
             let windows = b.windows()
             b.move_tabs([ids[0], ids[2], ids[5]])

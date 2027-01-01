@@ -252,7 +252,8 @@ pub fn Browser.gather_tabs(mut b: Browser, all: Vec<u32>, lead: u32) needs { Mac
 
 /// Moves several tabs to another window, or to a new one for 0.
 pub fn Browser.move_tabs(mut b: Browser, all: Vec<u32>, to: u32 = 0) needs { Machine } {
-    let some = b.in_strip_order(all)
+    // Those that are there already stay as they are.
+    let some = b.in_strip_order([t.id for t in b.tabs if t.window != to && all.contains(t.id)])
     if some.is_empty() { return }
     let (whole, from) = (b.whole_groups(some), b.tabs[b.tab(some[0]) ?? 0].window)
     let window = to
