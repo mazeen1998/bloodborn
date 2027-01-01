@@ -795,8 +795,8 @@ priv fn Page.tidy(mut p: Page, status: Status, now: f64) -> Status {
         for q in mut p.near.away { if q.around.is_some() || q.hidden { q.drop_view() } }
     } else {
         if collects { js.collect_new(mut p) }
-        // Not while something moves: to work out all styles again would hold that up.
-        if !moves && !p.paused && p.css.is_full(true) && p.css.is_waste(p.dom, true) {
+        // Even if something moves: that is one longer picture, and a fifth of the memory of reddit.com were styles that loading had left.
+        if !p.paused && p.css.is_full(true) && p.css.is_waste(p.dom, true) {
             p.forget_styles()
             p.update_layout()
         }

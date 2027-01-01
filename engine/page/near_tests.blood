@@ -1935,6 +1935,16 @@ test "a page that rests forgets the styles that a script left behind, before tha
     assert many > 3000 && l.p.css.styles.len() < 200 && l.p.css.restarts == was + 1 && l.eval("n + ' ' + d.lastChild.getBoundingClientRect().left") == "\"4000 500\""
 }
 
+test "a page forgets the styles that a script left behind even if something moves all the time, which goes on" {
+    let l = lab_with([("https://a.example/", "<!doctype html><title>x</title><style>i { position: absolute } @keyframes k { to { width: 1000px } } #m { width: 0; height: 9px; animation: k 100s linear }</style><div id=m></div><div id=d></div><script>let begun = 0; m.onanimationstart = () => ++begun; d.innerHTML = '<i>x</i>'.repeat(40); let n = 0; const go = () => { for (const x of d.children) x.style.left = ++n / 8 + 'px'; if (n < 4000) requestAnimationFrame(go) }; go()</script>")])
+    l.run(2500.0)
+    let (many, was) = (l.p.css.styles.len(), l.p.css.restarts)
+    l.p.near.worked = 1000.0
+    l.run(14000.0)
+    let goes_on = l.eval("const w = m.getBoundingClientRect().width; w > 150 && w < 180")
+    assert many > 3000 && l.p.css.styles.len() < 200 && l.p.css.restarts == was + 1 && goes_on == "true" && l.eval("n + ' ' + begun + ' ' + d.lastChild.getBoundingClientRect().left") == "\"4000 1 500\""
+}
+
 test "a page and its Worker share a growing buffer through the builtins that read bytes" {
     let l = lab_of([
         ("https://a.example/", r##"<!doctype html><title>x</title><script>
