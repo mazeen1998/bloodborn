@@ -1924,6 +1924,7 @@ $('tabs').addEventListener('contextmenu', e => {
     open_menu([
         ['Reload', id === state.active ? 'Ctrl+R' : '', !is_drawn(t) && (() => run('reload', { tab: id }))],
         ['Duplicate', '', is_page(t) && (() => run('ui.duplicate', { tab: id }))],
+        ...elsewhere(t),
         ['Move to new window', '', state.tabs.length > 1 && (() => run('ui.move_out', { tab: id }))],
         ...row_of(t).length > 1 ? [['Alone again', '', () => run('ui.alone', { tab: id })]] : can_join(t) ? [[BESIDE, '', () => run('ui.beside', { tab: id, to: state.active })]] : [],
         ...ways_to_group(t),
@@ -2222,6 +2223,14 @@ const later_rows = () => [...bunches.later].reverse().map(g => {
 })
 const saved_groups = () => bunches.later.length ? [['Saved groups', '›', later_rows()]] : []
 
+/// The other browsers on this computer: what a page that doesn't work here opens in.
+let others = []
+hemo.on('others', now => { others = now })
+function elsewhere(t) {
+    if (!others.length || !/^https?:/.test(t?.url ?? '')) return []
+    const to = x => () => run('ui.open_elsewhere', { tab: t.id, entry: x.entry })
+    return others.length === 1 ? [[`Open in ${others[0].name}`, '', to(others[0])]] : [['Open in', '›', others.map(x => [x.name, '', to(x)])]]
+}
 // Several tabs at once. The one that shows is the first of them.
 const marked = new Set
 /// The one from which a whole stretch goes on.
@@ -3719,7 +3728,7 @@ function commands() {
     const t = tab(), to = { tab: t?.id }, can_pin = can_star(t) && !is_private && !pin_of(t)
     return [...entries(quiet_there), ...plugin_acts(), ...bunches.later.map(g => [`Open the group “${g.name}” again`, '', () => run('ui.open_later', { id: g.id })]), ['Zoom in', 'Ctrl++', press('zoom in')], ['Zoom out', 'Ctrl+-', press('zoom out')],
         ['Pin this page', '', can_pin && (() => run('ui.pin', { ...to, into: space().root }))], ['Make this page a favourite', '', can_pin && (() => run('ui.pin', { ...to, into: FAVES }))],
-        [t?.silent ? 'Unmute this tab' : 'Mute this tab', '', () => run('ui.hush', { ...to, on: !t.silent })], ['Duplicate this tab', '', is_page(t) && (() => run('ui.duplicate', to))],
+        [t?.silent ? 'Unmute this tab' : 'Mute this tab', '', () => run('ui.hush', { ...to, on: !t.silent })], ['Duplicate this tab', '', is_page(t) && (() => run('ui.duplicate', to))], ...others.length && /^https?:/.test(t?.url ?? '') ? others.map(x => [`Open this page in ${x.name}`, '', () => run('ui.open_elsewhere', { ...to, entry: x.entry })]) : [],
         ...t ? ways_to_group(t).filter(w => !Array.isArray(w[2])).map(([name, keys, act]) => [name.replace('Add to', 'Add this tab to').replace('Take out', 'Take this tab out'), keys, act]) : [],
         ['Open something side by side', '', can_stand(t) && row_of(t).length < 4 && (() => ask('beside'))], ['Show this page alone again', '', row_of(t).length > 1 && (() => run('ui.alone', to))],
         ['Move this tab to a new window', '', state.tabs.length > 1 && (() => run('ui.move_out', to))], ['Close this tab', 'Ctrl+W', press('close')], ['Clear the tabs of today', '', $('tidy').onclick],
@@ -3834,6 +3843,7 @@ hemo.on('menu', m => {
         ['Forward', 'Alt+Right', t?.can_forward && press('forward')],
         ['Reload', 'Ctrl+R', press('reload')], null,
         ['Copy address', '', () => run('ui.copy', { text: t?.url ?? '' })],
+        ...elsewhere(t),
         ['Save', 'Ctrl+S', can_save(t) && press('save')],
         ['Print', 'Ctrl+P', press('print')],
         ['Save a picture of the page', 'Ctrl+Alt+S', press('picture')])

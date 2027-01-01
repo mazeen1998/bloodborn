@@ -17,6 +17,7 @@ Bloodborn is built on [Hemoglobin](https://github.com/G-man3207/Hemoglobin) 0.9.
   - *Give a website its own group*: right-click a tab and choose "Always group". From then on its pages open in that group.
 - **A name, a logo, a command and folders of its own**, so that it can live beside Hemoglobin. The command is `bloodborn`, and what it keeps for you is in `~/.local/share/bloodborn`.
 - **Updates come from this repository**, signed with keys of this project.
+- **"Open in Firefox"**, or whatever other browsers you have, is in the menu of a page and of a tab. Use it where a website turns Bloodborn away, and for films with copy protection, as at Netflix.
 - **Websites hear only the name of Chrome**, as they do from millions of others. Where a sign-in needs our own name, as with Google, they hear that.
 - **Only Linux for now**, on x86-64. The code for macOS and Windows is still in here, but nobody builds or tests it.
 

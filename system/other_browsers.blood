@@ -1,0 +1,39 @@
+/// The other browsers on this computer, for a page that doesn't work here: a film with copy protection, or a website that only lets in browsers that it knows.
+namespace hemo
+
+pub struct OtherBrowser {
+    /// The name of its entry in the lists of the desktop, such as `firefox.desktop`.
+    pub entry: str
+    pub name: str
+    path: str
+}
+
+/// Those that say they open `https:`, each name once, in the order of the desktop's lists. We are none of them.
+pub fn other_browsers() -> Vec<OtherBrowser> needs { std.sys.Fs, std.sys.Env } {
+    let out: Vec<OtherBrowser> = []
+    if !(std.os.target() is .Linux) { return out }
+    let folders = entry_folders()
+    for f in folders {
+        for line in (std.sys.Fs.read_text("$f/mimeinfo.cache") ?? "").lines() {
+            if !line.starts_with("x-scheme-handler/https=") { continue }
+            for entry in line["x-scheme-handler/https=".len()..].split(";") {
+                if !entry.ends_with(".desktop") || entry.contains("/") || entry == "bloodborn.desktop" || out.len() == 8 { continue }
+                let path = "$f/$entry"
+                let name = ""
+                for x in (std.sys.Fs.read_text(path) ?? "").lines() { if x.starts_with("Name=") { name = cut(x[5..].trim().clone(), 40); break } }
+                if name != "" && !out.any({ o => o.name == name }) { out.push(OtherBrowser { entry: entry.clone(), name, path }) }
+            }
+        }
+    }
+    out
+}
+
+/// Opens the page of a tab in this one, if it is there and the page is one of the web.
+pub fn Browser.in_other_browser(b: Browser, tab: u32, entry: str) -> Option<Start> needs { Machine } {
+    let t = b.tab(tab) ?? return .None
+    let address = b.tabs[t].url.clone()
+    if !address.starts_with("https://") && !address.starts_with("http://") { return .None }
+    let all = other_browsers()
+    let k = all.find_index({ x => x.entry == entry }) ?? return .None
+    .Some(Start { script: "gio launch \"$1\" \"$3\" || gtk-launch \"$2\" \"$3\"", words: [all[k].path.clone(), entry.clone(), address] })
+}

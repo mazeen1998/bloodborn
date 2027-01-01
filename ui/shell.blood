@@ -1499,6 +1499,7 @@ priv fn serve(mut s: Shell, mut d: Desktop, mut b: hemo.Browser, name: str, p: s
             s.extras = "[]"
             s.panels = "[]"
             s.bunches = ""
+            s.tell(mut b, "others", "[${std.text.join(["{\"entry\":${quote(x.entry)},\"name\":${quote(x.name)}}" for x in hemo.other_browsers()], ",")}]")
             s.behind = ""
             s.kept_at = 0
             s.icons = Map.new()
@@ -1629,6 +1630,7 @@ priv fn serve(mut s: Shell, mut d: Desktop, mut b: hemo.Browser, name: str, p: s
         "ui.open_later" => { let _ = b.open_later(number(p.get_view("id")).to_u32(), s.id) }
         "ui.drop_later" => b.drop_later(number(p.get_view("id")).to_u32())
         "ui.bring_later" => b.bring_later()
+        "ui.open_elsewhere" => if b.in_other_browser(number(p.get_view("tab")).to_u32(), word(p, "entry")) is .Some(x) { s.start(mut d, x) }
         "ui.group_site" => b.group_site_here(number(p.get_view("tab")).to_u32(), is_on(p, "on"))
         "ui.pull" => b.pull_row(number(p.get_view("tab")).to_u32(), number(p.get_view("wide")))
         "ui.take" => {
