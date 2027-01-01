@@ -28,6 +28,26 @@ Bloodborn is built on [Hemoglobin](https://github.com/G-man3207/Hemoglobin) 0.9.
 
 All else, and every default setting, is as in Hemoglobin 0.9.1. [Its README](https://github.com/G-man3207/Hemoglobin/tree/v0.9.1#readme) tells of everything that the browser can do. Read `bloodborn` there where it says `hemo`.
 
+## Compared with Firefox
+
+Ten websites, opened one after the other as tabs of one window, twelve seconds for each: YouTube search, Amazon, Flipkart, NDTV, Cricbuzz, Moneycontrol, TradingView, Google Maps, Reddit and GitHub.
+
+| | Firefox 162.0.2 | Bloodborn 0.1.2 | Bloodborn 0.1.2, its blocker off |
+|---|---:|---:|---:|
+| Memory, empty window | 706 MB | **77 MB** | 77 MB |
+| Memory, ten tabs | 3577 MB | **1838 MB** | 3479 MB |
+| Processes, ten tabs | 82 | **27** | 162 |
+| Processor time for all ten | 177 s | **45 s** | 77 s |
+| Loaded from the network | 95 MB | **57 MB** | 84 MB |
+| Processor at rest, ten tabs, of one core | 26 % | **1 %** | 15 % |
+| Time until a page is mostly drawn | 1.6 s | 1.3 s | 1.4 s |
+
+**How to read this.** Most of the lead in memory comes from the blocker of ads and trackers, which is on from the start in Bloodborn. Firefox ran with its default settings, without an ad blocker; with one it would need less, too. With the blocker off, both take about as much, but only because Bloodborn is so small without tabs: the ten websites themselves added 3402 MB to that in Bloodborn and 2871 MB in Firefox, so 18 % more. Each ad is a small page of another website, and Bloodborn gives every one of them a process of its own in every tab.
+
+**Firefox is ahead in places.** Opened alone, Amazon added 261 MB in Firefox and 281 MB in Bloodborn, and Reddit 280 MB and 355 MB. Firefox also opens more websites without trouble, has extensions and has been audited for many years.
+
+**How it was measured.** On 1 January 2027, on a laptop with an Intel Core i5-1135G7 and 16 GB of memory, in a container with Ubuntu, a window of 1366 x 820 and at most 4.5 GB. There was no graphics card in there, so the processor drew everything; on a computer with one, Firefox would need less processor time. All numbers are medians of three rounds, with the browsers in a different order each time. Memory that several processes share counts once. Websites show something else every hour, so expect other numbers, and try your own.
+
 ## Install
 
 You need Linux on x86-64 with AVX2 and glibc 2.34 or later: Ubuntu 22.04, Debian 12, Fedora 35 or newer.
