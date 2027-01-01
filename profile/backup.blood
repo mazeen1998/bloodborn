@@ -114,7 +114,7 @@ priv fn Browser.bring_stars_back(mut b: Browser, lines: Vec<str>) -> u64 needs {
     if all.is_empty() { return 0 }
     // Where there are none yet, all is as it was, also a page that is in two places.
     let count = if b.profile.stars.any({ x => x.trim() != "" }) { b.profile.add_stars([(if x.folder == OTHERS { "" } else { x.folder.clone() }, address_in(x.line), x.line[address_in(x.line).len()..].clone().trim()) for x in all]) } else {
-        b.profile.stars = lines
+        b.profile.stars = lines.clone()
         all.len()
     }
     if count > 0 { b.save_stars() }
