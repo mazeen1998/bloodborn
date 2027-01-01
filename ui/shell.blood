@@ -787,7 +787,7 @@ priv fn Shell.due(s: Shell, d: Desktop, b: hemo.Browser) -> u64 needs { Desk } {
 priv fn Shell.work(mut s: Shell, mut d: Desktop, mut b: hemo.Browser) needs { Desk } {
     let now = std.sys.Clock.now()
     if now >= files_due(s) { s.tell_files(mut d, mut b) }
-    if s.picking != 0 && s.picking < OPEN && b.window_of(s.picking) != s.id {
+    if s.picking != 0 && s.picking < BACKUP && b.window_of(s.picking) != s.id {
         end_files(mut d.choosers, mut b, s.id, mut s.picking)
         s.tell(mut b, "pick", "null")
     }
@@ -2169,6 +2169,8 @@ priv const STARS: u32 = std.u32.MAX - 1
 priv const OPEN: u32 = std.u32.MAX - 2
 /// The same for a backup.
 priv const BACKUP: u32 = std.u32.MAX - 3
+
+test "no list of files that the user asked for closes as if its page was gone" { assert [IMPORT, STARS, OPEN, BACKUP].all({ x => x >= BACKUP }) }
 
 /// A new list can get the very same socket number. A page left without an answer won't ask again.
 priv fn end_files(mut lists: hemo.window.Choosers, mut b: hemo.Browser, id: u32, mut picking: u32) needs { hemo.Machine } {
