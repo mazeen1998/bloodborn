@@ -53,6 +53,8 @@ test "a group waits out of sight until somebody opens it again, also the next ti
             b.bring_later()
             b.bring_later()
             assert b.later_groups().len() == 1
+            // What waits is no closed tab that comes back as well.
+            assert !b.closed.any({ x => x.0.visits.any({ v => v.0 == "https://two.example/two" }) })
             // A window whose tabs all go has an empty one meanwhile.
             let g = b.group_tabs(ids)
             b.change_group(g, "All", "")
@@ -65,6 +67,62 @@ test "a group waits out of sight until somebody opens it again, also the next ti
             b.options.private_of = ""
         }
     } }
+}
+
+test "no page of a group is lost on its way out of sight or back" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        with_lab(true) { mut b =>
+            let (one, _) = b.pretend_tab("https://one.example/one")
+            let (two, form) = b.pretend_tab("https://two.example/two")
+            let window = b.front()
+            // This one is still on its way.
+            let slow = b.add_tab(false)
+            b.load(slow, .None, typed("https://slow.example/slow"), .Push)
+            let g = b.group_tabs([two, slow])
+            b.change_group(g, "G", "")
+            b.select(one)
+            b.say(form, .Minds { before: true })
+            let id = b.save_for_later(g)
+            assert [p.0.clone() for p in b.later_groups()[0].pages] == ["https://two.example/two", "https://slow.example/slow"] && b.tab(slow).is_none()
+            // The page objects, and the user stays there: it is open, and doesn't wait as well.
+            b.say(form, .Left { may: false })
+            b.answer(two, .None)
+            assert b.tab(two).is_some() && [p.0.clone() for p in b.later_groups()[0].pages] == ["https://slow.example/slow"]
+            // Once it doesn't wait any more, the open tabs are on the disk already.
+            assert b.open_later(id, window)
+            b.let_keep()
+            assert std.text.from_utf8_lossy(std.sys.Fs.read("${b.profile.folder}/tabs") ?? []).contains("slow.example/slow") && (std.sys.Fs.read_text("${b.profile.folder}/later") ?? "") == ""
+            // A broken letter costs no group.
+            let bytes = std.bytes.of_str("= sky 0 A\nhttps://a.example/ x")
+            bytes.push(255)
+            bytes.append_copy(std.bytes.of_str("\n= moss 0 B\nhttps://b.example/ y\n"))
+            std.sys.Fs.write_atomic("${b.profile.folder}/later", bytes) ?? ()
+            b.recall_later()
+            assert [x.name.clone() for x in b.later_groups()] == ["A", "B"]
+            // All of it goes when the user wants that.
+            b.group_site_here(one, true)
+            b.forget_groups()
+            assert b.later_groups().is_empty() && b.sites_with_groups().is_empty() && (std.sys.Fs.read_text("${b.profile.folder}/later") ?? "") == ""
+        }
+    } }
+}
+
+test "pages side by side stay that, also where a website has a group of its own" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        with_lab(true) { mut b =>
+            b.show_side(true)
+            let ids = [b.pretend_tab(a).0 for a in ["https://a.example/one", "https://b.example/two", "https://c.example/three"]]
+            b.group_site_here(ids[0], true)
+            assert b.put_beside(ids[2], ids[1], false)
+            b.comes_to(ids[2], "https://a.example/four")
+            let (x, y) = (b.tab(ids[1]) ?? 0, b.tab(ids[2]) ?? 0)
+            assert b.tabs[x].row != 0 && b.tabs[x].row == b.tabs[y].row && b.tabs[y].group == 0
+        }
+    } }
+}
+
+test "a name has forty letters in every script" {
+    assert group_name("விடுமுறை பயணத் திட்டம்") == "விடுமுறை பயணத் திட்டம்" && group_name("x".repeat(50)) == "x".repeat(40)
 }
 
 test "the pages of a website go into its group, whatever that is called by now, and no longer once somebody says so" {

@@ -172,6 +172,8 @@ fn Browser.look_for_plugins(mut b: Browser) needs { Machine } {
 fn Browser.check_copy(mut b: Browser, k: u64, now: i64) -> Option<Looking> needs { Machine } {
     if b.plugins[k].off || now < 86400 { return .None }
     let .Some(old) = b.plugins[k].copy else { return .None }
+    // A newer one of ours comes with the next version of the browser, which is signed.
+    if old.address == own_address() { return .None }
     if old.day > now - 86400 { return .None }
     let c = Looking.for_address(old.address)?
     if c.source.pinned != "" { return .None }

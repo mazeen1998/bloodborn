@@ -8,7 +8,7 @@ test "a page and what it loads" {
             assert p.head.url.ends_with("#top") && !p.head.redirected
             assert header(p.head.headers, "x-own") == .Some("1") && header(p.head.headers, "set-cookie").is_none()
             let sent = last(seen)
-            assert sent.starts_with("GET /say?") && field(sent, "user-agent") == TESTER && field(sent, "accept-language") == "de-DE,de;q=0.9,en;q=0.8"
+            assert sent.starts_with("GET /say?") && field(sent, "user-agent") == TESTER_SAYS && field(sent, "accept-language") == "de-DE,de;q=0.9,en;q=0.8"
             assert field(sent, "accept").starts_with("text/html") && field(sent, "accept-encoding") == "gzip, deflate, br, zstd"
             assert field(sent, "sec-fetch-mode") == "navigate" && field(sent, "sec-fetch-dest") == "document" && field(sent, "sec-fetch-site") == "none"
             assert field(sent, "sec-fetch-user") == "?1" && field(sent, "origin") == "" && field(sent, "referer") == ""

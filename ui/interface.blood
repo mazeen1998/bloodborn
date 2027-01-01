@@ -781,7 +781,7 @@ body:has(#dialog.wish:not([hidden])) #safety { background: var(--ink); color: va
 #clear, #caret, #restart, #many { width: 400px; padding: var(--pad); }
 #clear b, #caret b, #restart b, #many b { font: 600 var(--lead); }
 #restart .ends { flex-wrap: wrap; }
-#clear:not(:has([value="0"]:checked)) #all-sites { display: none; }
+#clear:not(:has([value="0"]:checked)) :is(#all-sites, #all-groups) { display: none; }
 .choices { display: flex; margin: 12px 0; padding: 3px; border-radius: var(--corner); background: var(--field); }
 .choices label { flex: 1; padding: 5px 0; border-radius: var(--corner-s); text-align: center; color: var(--soft); }
 .choices label:has(:checked) { background: var(--this-word) var(--raised); color: var(--ink); }
@@ -1180,6 +1180,7 @@ body:has(#notice:not([hidden], .high)) :is(#history, #passwords) { max-height: c
     </div>
     <label class="tick"><input type="checkbox" id="places" checked><span>History<small>Where you were, closed tabs, what you filled into forms and the list of downloads. The files stay.</small></span></label>
     <label class="tick"><input type="checkbox" id="sites" checked><span>What sites keep<small>Cookies and data. You may have to sign in again.<span id="all-sites"> “Everything” also resets site permissions, zoom, colours and ad blocking exceptions.</span></small></span></label>
+    <label class="tick" id="all-groups"><input type="checkbox" id="waiting"><span>Saved groups<small>And which websites have a group of their own. Bookmarks always stay.</small></span></label>
     <div class="ends">
         <button class="choice" type="button" id="unclear">Cancel</button>
         <button class="choice main">Clear</button>
@@ -2226,15 +2227,15 @@ const marked = new Set
 /// The one from which a whole stretch goes on.
 let marked_from = 0
 function mark(id, is_stretch, row) {
-    const all = in_sight_of(in_list()).map(t => t.id)
-    if (!marked.size && all.includes(state.active)) marked.add(marked_from = state.active)
+    const all = in_sight_of(in_list()).map(t => t.id), is_first = !marked.size
+    if (is_first && all.includes(state.active)) marked.add(marked_from = state.active)
     if (is_stretch) {
         const [a, b] = [all.indexOf(marked_from), all.indexOf(id)].sort((a, b) => a - b)
         for (const x of all.slice(Math.max(a, 0), b + 1)) marked.add(x)
     } else {
-        if (marked.has(id) && id !== marked_from) marked.delete(id)
+        if (marked.has(id) && !is_first) marked.delete(id)
         else marked.add(id)
-        if (marked.has(id)) marked_from = id
+        marked_from = marked.has(id) ? id : [...marked].pop() ?? 0
     }
     draw_tabs()
     // Its menu, Delete and Escape are for all of them now.
@@ -5263,16 +5264,18 @@ hemo.on('caret', () => open_sheet('caret', null, $('start-caret')))
 $('no-caret').onclick = close_sheet
 $('start-caret').onclick = () => { close_sheet(); press('start caret')() }
 
-function open_clear() { open_sheet('clear', null, $('clear').querySelector(':checked')) }
+/// They count only where they show: with “Everything”.
+const clears_groups = () => $('waiting').checked && $('clear').querySelector('[value="0"]').checked
+function open_clear() { $('waiting').checked = false; open_sheet('clear', null, $('clear').querySelector(':checked')) }
 hemo.on('clear', open_clear)
 $('unclear').onclick = close_sheet
-$('clear').onchange = () => $('clear').querySelector('.main').disabled = !$('places').checked && !$('sites').checked
+$('clear').onchange = () => $('clear').querySelector('.main').disabled = !$('places').checked && !$('sites').checked && !clears_groups()
 $('clear').onsubmit = async e => {
     e.preventDefault()
-    const seconds = +$('clear').querySelector('[name=since]:checked').value
+    const seconds = +$('clear').querySelector('[name=since]:checked').value, groups = clears_groups()
     close_sheet()
     of_site.clear()
-    await run('ui.clear', { seconds, history: $('places').checked, data: $('sites').checked })
+    await run('ui.clear', { seconds, history: $('places').checked, data: $('sites').checked, groups })
     notify('That is forgotten now.')
     if (tab()?.fresh) look()
 }

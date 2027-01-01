@@ -51,7 +51,7 @@ test "many requests share a connection" {
             lay(net, site)
             let first = open(net, mut l, 1, "$site${say([("body", "hello"), ("content-type", "text/html"), ("x-two", "2")])}")
             assert first.body == "hello" && first.head.status == 200 && first.failed == ""
-            assert last(seen).starts_with("GET /say?body=hello") && last(seen).contains(" HTTP/2\r\nuser-agent: $TESTER\r\n") && !last(seen).contains("connection:")
+            assert last(seen).starts_with("GET /say?body=hello") && last(seen).contains(" HTTP/2\r\nuser-agent: $TESTER_SAYS\r\n") && !last(seen).contains("connection:")
             assert last(seen).contains("\r\npriority: u=0, i\r\n")
             net.navigate(2, .Some(1), page.Navigation { download: .Some(""), ..trip("$site/say?body=file") })
             assert finish(net, mut l, 2, 0).body == "file"

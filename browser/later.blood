@@ -80,8 +80,9 @@ pub fn Browser.sites_with_groups(b: Browser) -> Vec<str> { [x.site.clone() for x
 
 fn Browser.recall_later(mut b: Browser) needs { std.sys.Fs } {
     if !b.keeps_groups() { return }
-    b.later = later_in(std.sys.Fs.read_text("${b.profile.folder}/later") ?? "")
-    b.group_sites = group_sites_in(std.sys.Fs.read_text("${b.profile.folder}/group-sites") ?? "")
+    // A broken letter costs that letter, and a file that can't be read is left alone.
+    b.later = b.profile.read_from("later", { data => .Some(later_in(std.text.from_utf8_lossy(data))) }) ?? []
+    b.group_sites = b.profile.read_from("group-sites", { data => .Some(group_sites_in(std.text.from_utf8_lossy(data))) }) ?? []
 }
 
 priv fn Browser.write_later(mut b: Browser) needs { Machine } {
@@ -96,17 +97,23 @@ priv fn Browser.write_group_sites(mut b: Browser) needs { Machine } {
 
 // Groups that wait
 
+/// What of a tab can come back: its page, or the one that is still on its way.
+priv fn Tab.for_later(t: Tab) -> Option<(str, str)> {
+    if t.past() is .Some(p) && p.at < p.visits.len() && can_star(p.visits[p.at].0) { return .Some((p.visits[p.at].0.clone(), one_line(cut(p.visits[p.at].1, MAX_TITLE)))) }
+    if t.going is .Some(g) && can_star(g.url) { .Some((g.url.clone(), "")) } else { .None }
+}
+
 /// Closes a group, and remembers its pages until somebody opens it again. Answers which one that is, or 0 if it has no page that could come back.
 pub fn Browser.save_for_later(mut b: Browser, group: u32) -> u32 needs { Machine } {
     if !b.keeps_groups() || group == 0 { return 0 }
     let k = b.groups.find_index({ g => g.id == group }) ?? return 0
     let t = b.tabs.find_index({ x => x.group == group }) ?? return 0
-    let (window, space, all) = (b.tabs[t].window, b.tabs[t].space, [x.id for x in b.tabs if x.group == group])
-    let pages: Vec<(str, str)> = []
+    let (window, space) = (b.tabs[t].window, b.tabs[t].space)
+    let (pages, all): (Vec<(str, str)>, Vec<(u32, str)>) = ([], [])
     for x in b.tabs {
         if x.group != group { continue }
-        let p = x.past() ?? continue
-        if p.at < p.visits.len() && can_star(p.visits[p.at].0) { pages.push((p.visits[p.at].0.clone(), one_line(cut(p.visits[p.at].1, MAX_TITLE)))) }
+        // What can't come back stays open, but for an empty one.
+        if x.for_later() is .Some((address, title)) { all.push((x.id, address.clone())); pages.push((address.clone(), title.clone())) } else if x.is_fresh() { all.push((x.id, "")) }
     }
     if pages.is_empty() { return 0 }
     if b.later.len() >= MOST_SAVED_GROUPS { b.news.push(.Notice("There are $MOST_SAVED_GROUPS saved groups already")); return 0 }
@@ -115,9 +122,29 @@ pub fn Browser.save_for_later(mut b: Browser, group: u32) -> u32 needs { Machine
     b.later.push(LaterGroup { id, name: b.groups[k].name.clone(), colour: b.groups[k].colour.clone(), space, pages })
     b.write_later()
     // Its window stays, whatever else it has.
-    if !b.strip(window).any({ x => !all.contains(x) }) { let _ = b.open_tab("about:blank", true, 0, 0, window) }
-    for x in all { b.ask_to_close(x) }
+    if !b.strip(window).any({ x => !all.any({ y => y.0 == x }) }) { let _ = b.open_tab("about:blank", true, 0, 0, window) }
+    b.put_off.retain({ x => b.tab(x.0).is_some() })
+    for (x, address) in all { if address != "" { b.put_off.push((x, id, address.clone())) } }
+    for (x, _) in all { b.ask_to_close(x) }
     id
+}
+
+/// A tab closes. Answers whether it waits in a group: then it is no closed tab that could come back as well.
+fn Browser.waits_for_later(mut b: Browser, tab: u32) -> bool {
+    let k = b.put_off.find_index({ x => x.0 == tab }) ?? return false
+    let _ = b.put_off.try_remove(k)
+    true
+}
+
+/// The page objected and the user stays there, so the group waits without it.
+fn Browser.stays_open(mut b: Browser, tab: u32) needs { Machine } {
+    let k = b.put_off.find_index({ x => x.0 == tab }) ?? return
+    let (_, id, address) = b.put_off[k].clone()
+    let _ = b.put_off.try_remove(k)
+    let g = b.later.find_index({ x => x.id == id }) ?? return
+    if b.later[g].pages.find_index({ p => p.0 == address }) is .Some(p) { let _ = b.later[g].pages.try_remove(p) }
+    if b.later[g].pages.is_empty() { let _ = b.later.try_remove(g) }
+    b.write_later()
 }
 
 /// Opens one of them again, in this window and in its space. Each page loads once somebody looks at it.
@@ -132,6 +159,8 @@ pub fn Browser.open_later(mut b: Browser, id: u32, window: u32) -> bool needs { 
         let x = b.open_past(PastTab { visits: [(address.clone(), title.clone(), 0.0)], at: 0, space: g.space, group }, false, 0, window)
         if first == 0 { first = x }
     }
+    // First that they are open, and then that they don't wait any more: whatever happens in between, they are somewhere.
+    b.save_tabs()
     b.write_later()
     b.groups_changed()
     if first != 0 { b.select(first) }
@@ -152,6 +181,19 @@ pub fn Browser.bring_later(mut b: Browser) needs { Machine } {
         b.later.push(g)
         b.write_later()
     }
+}
+
+/// The user wants all of that gone: the groups that wait, and which websites have one.
+pub fn Browser.forget_groups(mut b: Browser) needs { Machine } {
+    if !b.keeps_groups() { return }
+    b.later = []
+    b.later_dropped = .None
+    b.put_off = []
+    b.group_sites = []
+    b.write_later()
+    b.write_group_sites()
+    for name in ["later", "group-sites"] { std.sys.Fs.remove("${b.profile.folder}/$name.kept") ?? () }
+    b.let_keep()
 }
 
 // Websites with a group of their own
@@ -183,7 +225,8 @@ fn Browser.group_by_site(mut b: Browser, tab: u32, was: str) needs { Machine } {
     if b.group_sites.is_empty() { return }
     let t = b.tab(tab) ?? return
     let site = group_site(b.tabs[t].url)
-    if site == "" || b.tabs[t].group != 0 || group_site(was) == site || !b.may_group(t) || b.is_behind(b.tabs[t].window) || b.little(b.tabs[t].window).is_some() { return }
+    // Pages side by side stay that.
+    if site == "" || b.tabs[t].group != 0 || b.tabs[t].row != 0 || group_site(was) == site || !b.may_group(t) || b.is_behind(b.tabs[t].window) || b.little(b.tabs[t].window).is_some() { return }
     let k = b.group_sites.find_index({ x => x.site == site }) ?? return
     let (name, colour, window, space) = (b.group_sites[k].name.clone(), b.group_sites[k].colour.clone(), b.tabs[t].window, b.tabs[t].space)
     for g in b.groups_of(window) {

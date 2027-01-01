@@ -148,6 +148,7 @@ priv fn Browser.decide(mut b: Browser, k: u64) needs { Machine } {
     b.tabs[t].note("The page asked whether it should be left, as changes may not be saved: it was ${if leaves { "left" } else { "not left" }}")
     if leaves { return b.carry_out(id, move trip.errand, trip.way) }
     if b.page(trip.number) is .Some(i) { b.pages[i].send(.Stay) }
+    if trip.errand is .Close { b.stays_open(id) }
     b.stay(id, "The page was not left", false)
 }
 
@@ -160,6 +161,7 @@ fn Browser.answer_leave(mut b: Browser, id: u32, leaves: bool) needs { Machine }
             b.carry_out(id, move trip.errand, trip.way)
             continue
         }
+        if trip.errand is .Close { b.stays_open(id) }
         // One page that stays keeps the window.
         if trip.errand is .End {
             b.newer.again = false

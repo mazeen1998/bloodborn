@@ -14,15 +14,15 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 OURS = 'https://github.com/mazeen1998/bloodborn'
-VERSION = '0.1.0'
+VERSION = '0.1.1'
 RELEASE_KEYS = ('56ea22283a31ece6b75e7e84d865870ba03601a0a67116cfa97c91fb3debab7b', 'f2f1c9078fb6748903569399a04e67ceacf2743d75ea0bc8d8fb9bc2c7b2d30a')
 
 # Written for Bloodborn: a merge leaves them alone.
-KEPT = ['README.md', 'brand', 'install.sh', 'tools/sign.py', 'tools/bloodborn.py', '.github/workflows/release.yml', '.github/workflows/ci.yml', '.github/SECURITY.md', '.github/CONTRIBUTING.md', '.github/ISSUE_TEMPLATE']
+KEPT = ['README.md', 'brand', 'install.sh', 'tools/sign.py', 'tools/bloodborn.py', '.github/workflows/release.yml', '.github/workflows/ci.yml', '.github/SECURITY.md', '.github/CONTRIBUTING.md', '.github/ISSUE_TEMPLATE', '.github/workflows/upstream.yml']
 # For systems that Bloodborn has no builds for yet, or pictures of Hemoglobin.
 GONE = ['install.ps1', '.github/workflows/mac.yml', '.github/workflows/win.yml', '.github/CODEOWNERS', '.github/notarize.sh', '.github/mac-*', '.github/win-*', 'docs/assets/*']
 # Numbers and texts about Hemoglobin itself, and licences.
-AS_IT_IS = ('bench/', 'brand/', 'LICENSE', 'HYPHENS-LICENSE.txt', 'UNICODE-LICENSE.txt', 'README.md', 'tools/bloodborn.py', 'tools/train.py')
+AS_IT_IS = ('bench/', 'brand/', 'LICENSE', 'HYPHENS-LICENSE.txt', 'UNICODE-LICENSE.txt', 'README.md', '.github/SECURITY.md', '.github/CONTRIBUTING.md', '.github/workflows/upstream.yml', 'tools/bloodborn.py', 'tools/train.py')
 
 NAMES = [
     ('https://github.com/G-man3207/Hemoglobin/releases/download/profile-', '\0profile'),
@@ -63,6 +63,7 @@ def merge(tag):
     subprocess.run(['git', 'merge', '--no-commit', '--no-ff', '-X', 'theirs', tag], cwd=HERE)
     for path in KEPT:
         git('checkout', before, '--', path)
+    (HERE / 'tools/upstream.txt').write_text(tag + '\n')
 
 
 def rename():

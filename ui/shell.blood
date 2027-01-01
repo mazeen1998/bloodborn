@@ -1810,6 +1810,7 @@ priv fn serve(mut s: Shell, mut d: Desktop, mut b: hemo.Browser, name: str, p: s
         "ui.decline" => b.decline(number(p.get_view("tab")).to_u32())
         "ui.end_tab" => b.closed(number(p.get_view("tab")).to_u32())
         "ui.clear" => {
+            if is_on(p, "groups") { b.forget_groups() }
             let seconds = number(p.get_view("seconds")).to_i64()
             let since = std.time.wall_ns() / 1_000_000_000 - seconds
             if is_on(p, "history") { b.forget_history(if seconds == 0 { 0 } else { since }) }

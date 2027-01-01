@@ -17,7 +17,11 @@ priv const GROUP_COLOURS: [str; 6] = ["sky", "moss", "plum", "honey", "sea", "sa
 
 priv fn is_group_colour(x: str) -> bool { GROUP_COLOURS[..].any({ c => c == x }) }
 
-priv fn group_name(name: str) -> str { cut(std.text.join(one_line(name).split_whitespace(), " "), MOST_GROUP_NAME) }
+/// Letters count, not bytes: one of Tamil or Hindi has three of those.
+priv fn group_name(name: str) -> str {
+    let all = [c for c in std.text.join(one_line(name).split_whitespace(), " ").chars()]
+    std.text.join([std.text.from_scalar(all[i]) for i in 0..std.num.min(all.len(), MOST_GROUP_NAME)], "")
+}
 
 fn groups_in(text: str) -> Vec<TabGroup> {
     let out: Vec<TabGroup> = []

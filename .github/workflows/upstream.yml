@@ -1,0 +1,27 @@
+# Once a day: is there a newer Hemoglobin than the one that this browser is made from? Then an issue says so, as its fixes reach nobody here by themselves.
+name: upstream
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          have=$(gh api "repos/$GH_REPO/contents/tools/upstream.txt" -H 'Accept: application/vnd.github.raw' | tr -d '[:space:]')
+          newest=$(gh api repos/G-man3207/Hemoglobin/releases/latest --jq .tag_name)
+          echo "made from $have, newest is $newest"
+          [[ $newest =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::no such version: $newest"; exit 1; }
+          [ "$(printf '%s\n%s\n' "$have" "$newest" | sort -V | tail -1)" != "$have" ] || exit 0
+          title="Hemoglobin $newest is there"
+          [ "$(gh issue list --state all --search "in:title \"$title\"" --json title --jq length)" = 0 ] || exit 0
+          gh issue create --title "$title" --body "This browser is made from $have. What is new: https://github.com/G-man3207/Hemoglobin/releases. Security: https://github.com/G-man3207/Hemoglobin/security/advisories. To take it over: \`tools/bloodborn.py --merge $newest\`."

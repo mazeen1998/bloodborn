@@ -125,7 +125,8 @@ fn Profile.open(name: str, private_of: str) -> Profile needs { std.sys.Fs, std.s
     p.lists_places = lists_places_in(p.own)
     p.read_home()
     p.ask_save = (std.sys.Fs.read_text("${p.own}/ask-save") ?? "").trim() == "on"
-    p.reopens = (std.sys.Fs.read_text("${p.own}/reopens") ?? "").trim() == "on"
+    // Groups are there again the next time, unless somebody doesn't want that.
+    p.reopens = (std.sys.Fs.read_text("${p.own}/reopens") ?? "").trim() != "off"
     if p.own != "" { p.saves_in = std.sys.Fs.read_text("${p.own}/saves-in") ?? "" }
     p.uses_card = (std.sys.Fs.read_text("${p.own}/card") ?? "").trim() != "off"
     p.quiet = quiet_in(p.own)

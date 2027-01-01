@@ -36,7 +36,7 @@ const NO = new Set(`reject all|reject all cookies|reject cookies|reject optional
 reject all and close|decline all|decline all cookies|decline cookies|decline optional cookies|decline non-essential cookies|deny all|deny all cookies|refuse all|refuse all cookies|refuse cookies|disagree to all
 only necessary|only necessary cookies|necessary only|necessary cookies only|use necessary cookies only|only use necessary cookies|allow necessary cookies only|accept only necessary cookies|accept necessary cookies only|accept only necessary|accept necessary only
 only essential|only essential cookies|essential only|essential cookies only|accept only essential cookies|accept essential cookies only|accept only essential|use essential cookies only|allow essential cookies only
-only allow essential cookies|strictly necessary only|strictly necessary cookies only|required only|required cookies only|only required cookies|do not allow cookies|don't allow cookies|do not accept cookies|don't accept cookies|continue without accepting|continue without agreeing|continue without cookies|i do not accept|i do not agree
+only allow essential cookies|strictly necessary only|strictly necessary cookies only|required only|required cookies only|only required cookies|do not allow cookies|don't allow cookies|do not accept cookies|don't accept cookies|continue without accepting|continue without agreeing|continue without cookies
 alle ablehnen|alles ablehnen|alle cookies ablehnen|cookies ablehnen|cookies verbieten|alle cookies verbieten|optionale cookies ablehnen|nur notwendige|nur notwendige cookies|nur notwendige akzeptieren|nur notwendige cookies akzeptieren|nur notwendige cookies verwenden|nur notwendige cookies zulassen|nur erforderliche|nur erforderliche cookies|nur erforderliche cookies akzeptieren|nur essenzielle cookies|nur essenzielle cookies akzeptieren|nur technisch notwendige|nur technisch notwendige cookies|weiter ohne einwilligung|ohne einwilligung fortfahren
 tout refuser|refuser tout|refuser tous les cookies|refuser les cookies|continuer sans accepter|cookies essentiels uniquement|uniquement les cookies essentiels
 rechazar todo|rechazar todas|rechazar todas las cookies|rechazar cookies|rechazar las cookies|continuar sin aceptar|solo necesarias|solo las necesarias|solo cookies necesarias
@@ -47,8 +47,13 @@ odrzuć wszystkie|odrzuć wszystko|odrzuć wszystkie pliki cookie|tylko niezbęd
 avvisa alla|avvisa alla cookies|neka alla|endast nödvändiga|endast nödvändiga cookies|bara nödvändiga|afvis alle|afvis alle cookies|kun nødvendige|kun nødvendige cookies|avvis alle|avslå alle|bare nødvendige
 hylkää kaikki|vain välttämättömät|vain välttämättömät evästeet|odmítnout vše|odmítnout všechny|pouze nezbytné|összes elutasítása|csak a szükségesek|respinge tot|respinge toate|απόρριψη όλων|tümünü reddet`.split(/[|\n]/))
 // These mean no just as well, but to other questions too. They count only within a box that speaks of cookies and nothing much else.
-const SHORT_NO = new Set('reject|decline|deny|refuse|disagree|i disagree|i decline|no|no thanks|no, thanks|no thank you|no, thank you|ablehnen|nein|nein, danke|refuser|non merci|je refuse|rechazar|no, gracias|rifiuta|no, grazie|weigeren|afwijzen|nee|rejeitar|recusar|odrzuć|avvisa|neka|afvis|avvis|avslå|hylkää|odmítnout|elutasítom|respinge|reddet'.split('|'))
-const COOKIES = /cookie|consent|gdpr|dsgvo|plików|evästei|информац.*куки|çerez|similar technolog/i
+const SHORT_NO = new Set('i do not accept|i do not agree|reject|decline|deny|refuse|disagree|i disagree|i decline|no|no thanks|no, thanks|no thank you|no, thank you|ablehnen|nein|nein, danke|refuser|non merci|je refuse|rechazar|no, gracias|rifiuta|no, grazie|weigeren|afwijzen|nee|rejeitar|recusar|odrzuć|avvisa|neka|afvis|avvis|avslå|hylkää|odmítnout|elutasítom|respinge|reddet'.split('|'))
+const COOKIES = /cookie|gdpr|dsgvo|plików|evästei|информац.*куки|çerez|similar technolog/i
+// "Consent" alone is asked for by sign-ins, doctors and schools, too. It is about cookies only together with what those pay for.
+const CONSENT = /consent|einwillig|consentement|consentimiento|consenso|toestemming/i, TRADE = /advertis|personali[sz]ed|tracking|our partners|vendors|legitimate interest|werbung|publicit|publicidad|pubblicit|advertentie/i
+const isOnCookies = text => COOKIES.test(text) || CONSENT.test(text) && TRADE.test(text)
+// Somebody else wants to get at something of the user's, or a person is asked about a person.
+const ACCESS = /access (to )?your|your (name|e-?mail|location|camera|microphone|contacts|calendar|photos)|patient|treatment|surgery|parental/i
 // A whole article or shop isn't a question.
 const LONG = 6000, SHORT = 2500
 // Questions that mention cookies in their small print only.
@@ -62,7 +67,7 @@ const leadsAway = (href, url) => !!href && !/^javascript:/i.test(href) && !(href
 
 /// The button that says no among all that is in sight, or undefined.
 const find = (buttons, boxes, url) => {
-    const asking = boxes.filter(x => size(x.box) > 0 && x.text?.length < LONG && COOKIES.test(x.text))
+    const asking = boxes.filter(x => size(x.box) > 0 && x.text?.length < LONG && isOnCookies(x.text) && !ACCESS.test(x.text.slice(0, 300)))
     return buttons.find(b => {
         if (!b.seen || leadsAway(b.href, url)) return false
         const words = [b.text, b.value, b['aria-label']].map(plain).find(x => x) ?? ''

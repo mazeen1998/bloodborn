@@ -380,6 +380,8 @@ priv fn finish(net: Net, mut l: Loop, tab: u32, id: u32) -> Outcome needs { std.
 
 /// As that of the browser, with the name that most websites know and our own.
 priv const TESTER: str = "Tester/1.0 (X; Bloodborn/0.1) Chrome/159"
+/// What of that websites hear.
+priv const TESTER_SAYS: str = "Tester/1.0 (X) Chrome/159"
 
 /// Runs `body` with a server, a network and a loop. The text is the server's address. Answers
 /// whether that worked.

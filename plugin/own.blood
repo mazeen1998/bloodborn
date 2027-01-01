@@ -1,16 +1,24 @@
 /// The plugin that is there from the start. It is one like any other, in the profile and in the settings, where you can turn it off or remove it.
 namespace hemo
 
-/// Where its newer versions are.
+/// Where it is at home.
 priv const OWN_ADDRESS: str = "https://raw.githubusercontent.com/mazeen1998/bloodborn/HEAD/plugin/cookie-closer/plugin.json"
 /// It came with this program, so it has no commit of its own yet.
 priv const NO_COMMIT: str = "0000000000000000000000000000000000000000"
 
-/// Gives a profile our plugin, once: whoever removes it is rid of it.
+/// The same as a copy of it has it.
+fn own_address() -> str { if PluginSource.read(OWN_ADDRESS) is .Some(s) { s.address() } else { OWN_ADDRESS } }
+
+/// Gives a profile our plugin, once: whoever removes it is rid of it. Where it still is, it becomes the one that came with this version.
 pub fn Browser.add_own_plugins(mut b: Browser) needs { Machine } {
     let noted = "${b.profile.folder}/own-plugins"
-    if !b.may_install() || (std.sys.Fs.exists(noted) ?? true) { return }
-    if (try std.sys.Fs.write_atomic(noted, std.bytes.of_str("cookie-closer\n"))).is_err() { return }
+    if !b.may_install() { return }
     let made = try PluginCopy.checked(OWN_ADDRESS, NO_COMMIT, COOKIE_CLOSER.0, COOKIE_CLOSER.1, "", "", wall_seconds())
-    if move made is .Ok(copy) { b.install_plugin(move copy) }
+    let .Ok(copy) = move made else { return }
+    if std.sys.Fs.exists(noted) ?? true {
+        if b.plugins.any({ p => p.copy is .Some(old) && old.address == copy.address && old.sha256 != copy.sha256 }) { b.install_plugin(move copy) }
+        return
+    }
+    if (try std.sys.Fs.write_atomic(noted, std.bytes.of_str("cookie-closer\n"))).is_err() { return }
+    b.install_plugin(move copy)
 }

@@ -704,11 +704,11 @@ test "every open tab is found by its title or address, also when the history has
     } }
 }
 
-test "the last tabs open by themselves for whoever asked for that" {
+test "the last tabs open by themselves, but not for whoever turned that off" {
     provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
         with_lab(true) { mut b =>
-            assert !b.profile.reopens
-            for on in [true, false] {
+            assert b.profile.reopens
+            for on in [false, true] {
                 b.reopen_at_start(on)
                 b.let_keep()
                 assert Profile.open("test", "").reopens == on

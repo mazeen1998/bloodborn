@@ -23,7 +23,7 @@
     <category>WebBrowser</category>
   </categories>
   <releases>
-    <release version="0.1.0" date="2027-01-01"/>
+    <release version="0.1.1" date="2027-01-01"/>
   </releases>
   <branding>
     <color type="primary" scheme_preference="light">#f4f1ee</color>

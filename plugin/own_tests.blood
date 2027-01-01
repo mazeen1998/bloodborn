@@ -15,6 +15,20 @@ test "a new profile has our plugin once, and not again after it was removed" {
     } }
 }
 
+test "an older copy of our plugin becomes the one of this version, and nobody asks GitHub for it" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        with_lab(true) { mut b =>
+            b.add_own_plugins()
+            let now = match b.plugins[0].copy { .Some(c) => c.sha256.clone(), .None => "" }
+            let old = PluginCopy.checked(OWN_ADDRESS, NO_COMMIT, COOKIE_CLOSER.0, "// older\n${COOKIE_CLOSER.1}", "", "", 5)?
+            b.install_plugin(old)
+            assert b.plugins.len() == 1 && b.plugins[0].copy is .Some(c) && c.sha256 != now
+            b.add_own_plugins()
+            assert b.plugins.len() == 1 && b.plugins[0].copy is .Some(c) && c.sha256 == now && b.check_copy(0, 4_000_000_000).is_none()
+        }
+    } }
+}
+
 test "our plugin is the one in its folder" {
     provide { std.sys.Host } {
         assert std.sys.Fs.read_text("plugin/cookie-closer/plugin.json")? == COOKIE_CLOSER.0 && std.sys.Fs.read_text("plugin/cookie-closer/main.js")? == COOKIE_CLOSER.1
