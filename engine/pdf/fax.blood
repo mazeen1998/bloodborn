@@ -67,7 +67,8 @@ fn File.fax(mut f: File, d: Vec<u8>, how: Object, w: u64, h: u64) -> Option<Vec<
     let kind = f.number(how, "K", 0.0)
     let width = std.num.clamp(f.number(how, "Columns", if how.is_null() { w.to_f64() } else { 1728.0 }).max(1.0).to_u64(), 1, 65535).to_u32()
     let rows = if h > 0 { h } else { f.number(how, "Rows", 0.0).max(0.0).min(65535.0).to_u64() }
-    if rows * ((width.to_u64() + 7) / 8) > MAX_BYTES { return .None }
+    // A file can say that the rows are far wider than the picture. They get no more room than the largest one.
+    if rows * width.to_u64() > 4 * MAX_SIZE { return .None }
     let is_aligned = f.get(how, "EncodedByteAlign") is .Bool(true)
     let white: u8 = if f.get(how, "BlackIs1") is .Bool(true) { 0 } else { 255 }
     let b = Bits { d, at: 0 }
@@ -214,7 +215,7 @@ test "a fax picture is measured before it is made" {
     let f = blank([])
     let at: u64 = 0
     let how = read_object("<< /K 0 /Columns 65535 >>", mut at, 0) ?? .Null
-    assert f.fax([], how, 1, 65535) is .None
+    for rows in [65535u64, 8193] { assert f.fax([], how, 1, rows) is .None }
     let at2: u64 = 0
     let small = read_object("<< /K 0 /Columns 16 >>", mut at2, 0) ?? .Null
     assert (f.fax([], small, 1, 4) ?? []).len() == 8
