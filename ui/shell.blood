@@ -1498,6 +1498,7 @@ priv fn serve(mut s: Shell, mut d: Desktop, mut b: hemo.Browser, name: str, p: s
             s.here = "null"
             s.extras = "[]"
             s.panels = "[]"
+            s.bunches = ""
             s.behind = ""
             s.kept_at = 0
             s.icons = Map.new()
