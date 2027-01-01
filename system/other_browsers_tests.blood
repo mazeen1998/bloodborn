@@ -5,7 +5,7 @@ test "other browsers are those in the lists of the desktop, each once, and not o
     provide { std.sys.MemFs, std.sys.Env.Test } {
         std.sys.Env.TestControl.set("XDG_DATA_HOME", "/home/a")
         std.sys.Env.TestControl.set("XDG_DATA_DIRS", "/usr/share:/snap")
-        assert other_browsers().is_empty()
+        assert browsers_here().is_empty()
         for x in ["/home/a", "/usr/share", "/snap"] { std.sys.Fs.make_dir_all("$x/applications")? }
         std.sys.write_text("/home/a/applications/mimeinfo.cache", "[MIME Cache]\nx-scheme-handler/https=bloodborn.desktop;../x.desktop;gone.desktop;\n")?
         std.sys.write_text("/home/a/applications/bloodborn.desktop", "[Desktop Entry]\nName=Bloodborn\n")?
@@ -14,6 +14,6 @@ test "other browsers are those in the lists of the desktop, each once, and not o
         std.sys.write_text("/usr/share/applications/chrome.desktop", "[Desktop Entry]\nName=Google Chrome\n")?
         std.sys.write_text("/snap/applications/mimeinfo.cache", "[MIME Cache]\nx-scheme-handler/https=firefox_firefox.desktop;\n")?
         std.sys.write_text("/snap/applications/firefox_firefox.desktop", "[Desktop Entry]\nName=Firefox\n")?
-        assert [(x.entry.clone(), x.name.clone()) for x in other_browsers()] == [("firefox.desktop", "Firefox"), ("chrome.desktop", "Google Chrome")]
+        assert [(x.entry.clone(), x.name.clone()) for x in browsers_here()] == [("firefox.desktop", "Firefox"), ("chrome.desktop", "Google Chrome")]
     }
 }
