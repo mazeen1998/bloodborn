@@ -210,6 +210,10 @@ pub struct Browser {
     closed: Vec<(PastTab, u64)> = []
     /// The groups of all windows, and those that only closed tabs were in: `groups.blood`.
     groups: Vec<TabGroup> = []
+    /// Those that wait until somebody opens them again, the one that somebody deleted last, and the websites that have a group of their own: `later.blood`.
+    later: Vec<LaterGroup> = []
+    later_dropped: Option<LaterGroup> = .None
+    group_sites: Vec<GroupSite> = []
     /// All bookmarks as they were before somebody deleted a folder of them: `drop_folder`.
     dropped: Vec<str> = []
     /// The plugin that somebody removed last, with what it kept: `remove_plugin`.
@@ -758,6 +762,7 @@ pub fn with_browser(move options: Options, body: (mut Browser) -> ()) -> Restart
             b.after_restart(held)
             b.recall_downloads()
             b.recall_groups()
+            b.recall_later()
             b.recall_chip()
             // Before the network runs, or this would undo what Windows says there.
             b.use_ways(b.options.ways.clone(), b.options.trusts.clone())
@@ -2579,7 +2584,7 @@ priv fn Browser.commit(mut b: Browser, id: u32, number: u32, address: str, statu
     let .Some(g) = std.mem.replace(mut b.tabs[t].going, .None) else { return }
     let i = b.page(number) ?? return
     b.leave_full(id)
-    let old = b.tabs[t].live
+    let (old, was_at) = (b.tabs[t].live, b.tabs[t].url.clone())
     let words = b.rested_now(t)
     let came = b.pages[i].came
     if b.is_opaque(number) { b.net.close_origin(number) }
@@ -2680,6 +2685,7 @@ priv fn Browser.commit(mut b: Browser, id: u32, number: u32, address: str, statu
     b.save_soon()
     b.runs_arrived(id)
     b.news.push(.Tabs)
+    b.group_by_site(id, was_at)
 }
 
 /// How a tab is: as somebody wants it, or else its user, or else everybody.

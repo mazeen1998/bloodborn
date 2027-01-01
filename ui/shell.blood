@@ -232,6 +232,8 @@ priv struct Shell {
     here: str = "null"
     /// What it was told last of the commands that plugins add.
     extras: str = "[]"
+    /// What it was told last of the groups that wait, and of where tabs could go.
+    bunches: str = ""
     panels: str = "[]"
     /// The tabs of agents that it lists, and how often something had changed at its side when it heard of that: `Browser.kept_at`.
     behind: str = ""
@@ -1230,6 +1232,8 @@ priv fn Shell.follow(mut s: Shell, mut d: Desktop, mut b: hemo.Browser) needs { 
     if std.mem.replace(mut s.here, here.clone()) != here { s.tell(mut b, "here", here) }
     let extras = "[${std.text.join(["[${quote(name)},${quote(help)},${quote(plugin)}]" for (name, help, plugin) in b.extras()], ",")}]"
     if std.mem.replace(mut s.extras, extras.clone()) != extras { s.tell(mut b, "extras", extras) }
+    let bunches = describe_bunches(b.later_groups(), b.sites_with_groups(), b.other_windows(s.id), b.keeps_groups())
+    if std.mem.replace(mut s.bunches, bunches.clone()) != bunches { s.tell(mut b, "bunches", bunches) }
     let panels = "[${std.text.join(["{\"plugin\":${quote(plugin)},\"name\":${quote(name)},\"title\":${quote(title)},\"hidden\":$hidden}" for (plugin, name, title, hidden) in b.buttons()], ",")}]"
     if std.mem.replace(mut s.panels, panels.clone()) != panels { s.tell(mut b, "panels", panels) }
     let state = describe(s.id, b.tabs, b.starred_tabs(), active, s.lacks_place() || full, b.can_reopen(), b.is_driven, agents, b.quiet(), b.space_of(s.id), [b.tabs[t].id for t in 0..b.tabs.len() if !b.is_here(t)], !full, s.look.night, b.has_film(s.id), b.usual_zoom(i), b.profile.home_button && b.may_home() && b.tabs[i].is_own(), b.groups_of(s.id))
@@ -1319,6 +1323,13 @@ priv fn describe(window: u32, tabs: [hemo.Tab], starred: [u32], active: u32, ful
     }
     let bunches = ["{\"id\":${g.id},\"name\":${quote(g.name)},\"colour\":${quote(g.colour)},\"shut\":${g.is_shut}}" for g in groups]
     "{\"tabs\":[${std.text.join(all, ",")}],\"groups\":[${std.text.join(bunches, ",")}],\"active\":$active,\"full_screen\":$full_screen,\"can_reopen\":$can_reopen,\"quiet\":\"$quiet\",\"space\":$space,\"night\":$night,\"film\":$has_film,\"usual_zoom\":$usual_zoom,\"home_button\":$home_button}"
+}
+
+/// The groups that wait, each with what its first pages are called, the websites that have one of their own, and the other windows. `can`: this one can keep any.
+priv fn describe_bunches(later: Vec<hemo.LaterGroup>, sites: Vec<str>, windows: Vec<(u32, str)>, can: bool) -> str {
+    let all = ["{\"id\":${g.id},\"name\":${quote(if g.name != "" { g.name } else { std.text.join([(if x.1 == "" { x.0.clone() } else { x.1.clone() }) for x in g.pages.slice(0, std.num.min(g.pages.len(), 2))], ", ") })},\"colour\":${quote(g.colour)},\"tabs\":${g.pages.len()}}" for g in later]
+    let there = ["{\"id\":$id,\"title\":${quote(title)}}" for (id, title) in windows]
+    "{\"later\":[${std.text.join(all, ",")}],\"sites\":[${std.text.join([quote(x) for x in sites], ",")}],\"windows\":[${std.text.join(there, ",")}],\"can\":$can}"
 }
 
 /// What stays at the side, for the interface, and the spaces.
@@ -1609,6 +1620,15 @@ priv fn serve(mut s: Shell, mut d: Desktop, mut b: hemo.Browser, name: str, p: s
         "ui.move_group" => b.move_group(number(p.get_view("group")).to_u32(), is_on(p, "back"))
         "ui.open_in_group" => { let _ = b.open_in_group(number(p.get_view("group")).to_u32()) }
         "ui.place" => b.place_tab(number(p.get_view("tab")).to_u32(), number(p.get_view("to")).to_u64(), number(p.get_view("group")).to_u32())
+        "ui.group_tabs" => return "{\"result\":${b.group_tabs(tabs_in(p), number(p.get_view("into")).to_u32())}}"
+        "ui.gather" => b.gather_tabs(tabs_in(p), number(p.get_view("lead")).to_u32())
+        "ui.move_tabs" => b.move_tabs(tabs_in(p), number(p.get_view("to")).to_u32())
+        "ui.tabs_to_space" => b.tabs_to_space(tabs_in(p), number(p.get_view("to")).to_u32())
+        "ui.save_group" => return "{\"result\":${b.save_for_later(number(p.get_view("group")).to_u32())}}"
+        "ui.open_later" => { let _ = b.open_later(number(p.get_view("id")).to_u32(), s.id) }
+        "ui.drop_later" => b.drop_later(number(p.get_view("id")).to_u32())
+        "ui.bring_later" => b.bring_later()
+        "ui.group_site" => b.group_site_here(number(p.get_view("tab")).to_u32(), is_on(p, "on"))
         "ui.pull" => b.pull_row(number(p.get_view("tab")).to_u32(), number(p.get_view("wide")))
         "ui.take" => {
             let (tab, to, beside) = (std.mem.take(mut d.carried), number(p.get_view("to")), number(p.get_view("beside")).to_u32())
@@ -1973,6 +1993,9 @@ priv fn lead(typed: str, search: str) -> (str, bool) needs { std.sys.Fs, std.sys
 }
 
 priv fn word(p: std.json.Value, name: str) -> str { if p.get_view(name) is .Some(v) { v.as_str() ?? "" } else { "" } }
+
+/// The numbers of several tabs, `"tabs": "3 5 8"`.
+priv fn tabs_in(p: std.json.Value) -> Vec<u32> { [(std.num.parse_u64(x) ?? 0).to_u32() for x in word(p, "tabs").split_whitespace()] }
 
 priv fn is_on(p: std.json.Value, name: str) -> bool { if p.get_view(name) is .Some(v) { v.as_bool() ?? false } else { false } }
 

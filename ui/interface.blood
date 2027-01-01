@@ -144,6 +144,9 @@ svg { display: block; flex: none; fill: none; stroke: currentColor; stroke-width
 .bunch em { font-style: normal; }
 .bunch.bare { padding: 0 4px; }
 .bunch:hover, .bunch.held { background: color-mix(in srgb, var(--dot) 36%, var(--strip)); }
+/* Several that somebody chose, to do something with all of them. */
+.tab.marked:not([aria-selected=true]) { background: color-mix(in srgb, var(--ink) 16%, var(--strip)); color: var(--ink); }
+.tab.marked .sign { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 2px; }
 :where(#tabs) > .in { box-shadow: inset 0 -2px var(--dot); }
 /* Something goes to its place from where it was, or was not there before. */
 /* Handed down to all that is in a row, it would cost more than the way itself. */
@@ -1416,13 +1419,14 @@ function dress(e, t, name, where) {
     e.classList.toggle('silent', !!t.silent)
     e.classList.toggle('asleep', !!t.asleep)
     e.classList.toggle('captures', !!t.captures)
+    e.classList.toggle('marked', marked.has(t.id))
     draw_captures(e.children[3], t.captures ?? '', 'This page')
     e.classList.toggle('agent', has_agent(t))
     e.classList.toggle('asks', t.agent?.is === 'asks')
     e.children[2].setAttribute('aria-label', t.silent ? 'Muted' : 'Plays sound')
     e.children[2].title = t.silent ? 'Unmute' : 'Mute'
     e.setAttribute('aria-selected', is_on)
-    e.setAttribute('aria-label', name + (t.asleep ? ', asleep' : '') + (t.silent ? ', muted' : t.heard ? ', plays sound' : '') + (t.captures ? `, uses your ${captured(t)}` : '') + (has_agent(t) ? `, with an agent${t.agent.you ? ' as you' : ''}` : '') + where)
+    e.setAttribute('aria-label', name + (t.asleep ? ', asleep' : '') + (marked.has(t.id) ? ', chosen' : '') + (t.silent ? ', muted' : t.heard ? ', plays sound' : '') + (t.captures ? `, uses your ${captured(t)}` : '') + (has_agent(t) ? `, with an agent${t.agent.you ? ' as you' : ''}` : '') + where)
     e.children[1].textContent = name
     // Tab reaches the selected one. The arrows go through the others.
     e.tabIndex = is_on ? 0 : -1
@@ -1477,6 +1481,8 @@ function under(e) {
 }
 
 function draw_tabs() {
+    for (const id of marked) if (!state.tabs.some(t => t.id === id)) marked.delete(id)
+    if (marked.size < 2) marked.clear()
     const list = $('tabs'), old = new Map([...list.children].map(e => [e.dataset.id ?? `group ${e.dataset.group}`, e])), mine = in_sight_of(in_list()), named = new Set
     let at = 0
     for (const t of in_list()) {
@@ -1893,6 +1899,9 @@ $('tabs').addEventListener('mousedown', e => {
     if (e.detail < 2) first = pressed
     if (!t || at.closest('button')) return
     if (e.button === 1) e.preventDefault(), close_tab(+t.dataset.id)
+    if (e.button === 0 && !pressed && (e.ctrlKey || e.metaKey || e.shiftKey)) return e.preventDefault(), mark(+t.dataset.id, e.shiftKey, t)
+    // One of several that are chosen takes them along.
+    if (e.button === 0 && !pressed && !marked.has(+t.dataset.id)) unmark()
     if (e.button === 0 && !pressed) was_on = state.active, run('select', { tab: +t.dataset.id }), dragged = +t.dataset.id, side ? hold(e, t) : take_hold(e, t)
 })
 /// Closes a tab with the mouse, unless its page has a reason to stay.
@@ -1907,6 +1916,8 @@ $('tabs').addEventListener('contextmenu', e => {
     if (named) return group_menu(named, e.clientX, e.clientY)
     const id = +e.target.closest('.tab')?.dataset.id, at = state.tabs.findIndex(t => t.id === id), t = state.tabs[at]
     if (!t) return
+    if (marked.has(id)) return marked_menu(e.clientX, e.clientY)
+    unmark()
     const others = in_list().filter(x => x !== t), after = in_list().slice(in_list().indexOf(t) + 1)
     const close_all = list => () => list.forEach(x => run('ui.close', { tab: x.id }))
     open_menu([
@@ -1945,6 +1956,7 @@ for (const id of ['tabs', 'faves', 'pins']) $(id).addEventListener('pointerdown'
     if (row && !scrolls) side ? hold(e, row) : take_hold(e, row)
 })
 for (const type of ['pointerup', 'mouseup', 'pointercancel']) addEventListener(type, e => {
+    if (type !== 'pointercancel' && marked.has(dragged)) let_marked_go()
     if (leaves && type !== 'pointercancel') run('ui.let_go', { x: e.clientX, y: e.clientY })
     else if (type !== 'pointercancel') put_down()
     let_loose()
@@ -2155,6 +2167,10 @@ function group_menu(g, x, y) {
         [side ? 'Move up' : 'Move left', '', rows.indexOf(e) > 0 && (() => run('ui.move_group', { group: g.id, back: true }))],
         [side ? 'Move down' : 'Move right', '', last !== rows.at(-1) && (() => run('ui.move_group', { group: g.id, back: false }))],
         null,
+        ...bunches.can ? [['Save for later', '', () => save_group(g)]] : [],
+        ['Put to sleep', '', all.some(can_sleep) && (() => put_to_sleep(all))],
+        ...move_to(places_for(all)),
+        null,
         ['Ungroup', '', () => run('ui.split_group', { group: g.id })],
         ['Close the group', '', () => all.forEach(t => run('ui.close', { tab: t.id }))],
     ], x, y)
@@ -2164,7 +2180,91 @@ function ways_to_group(t) {
     if (t.agent?.is === 'own' || side && t.home) return []
     const g = group_of(t), others = state.groups.filter(x => x !== g && its_tabs(x).some(y => y.space === t.space))
     return [...is_alone_in(t) ? [] : [['Add to a new group', '', () => group_tab(t.id)]], ...others.length ? [['Add to group', '›', others.map(x => [name_of_group(x), '', () => run('ui.group', { tab: t.id, into: x.id })])]] : [],
-        ...g ? [['Take out of its group', '', () => run('ui.ungroup', { tab: t.id })]] : []]
+        ...g ? [['Take out of its group', '', () => run('ui.ungroup', { tab: t.id })]] : [], ...way_of_site(t, g)]
+}
+/// The groups that wait, the websites that have one of their own, and the other windows.
+let bunches = { later: [], sites: [], windows: [], can: false }
+hemo.on('bunches', now => { bunches = now })
+/// What a website is called that can have a group of its own.
+const site_for_group = t => { try { const u = new URL(t.url); return /^https?:$/.test(u.protocol) ? u.host.replace(/^www\./, '') : '' } catch { return '' } }
+function way_of_site(t, g) {
+    const site = site_for_group(t), has = bunches.sites.includes(site)
+    return !site || !bunches.can ? [] : [[has ? `Stop grouping ${site}` : g ? `Always put ${site} in this group` : `Always group ${site}`, '', () => run('ui.group_site', { tab: t.id, on: !has })]]
+}
+/// Where these tabs could go, all at once.
+function places_for(all) {
+    const tabs = all.map(t => t.id).join(' ')
+    return [...state.tabs.length > all.length ? [['New window', '', () => run('ui.move_tabs', { tabs, to: 0 })]] : [],
+        ...bunches.windows.map(w => [w.title ? `Window with “${w.title.slice(0, 40)}”` : 'Another window', '', () => run('ui.move_tabs', { tabs, to: w.id })]),
+        ...side && !is_private ? spaces.filter(s => s !== space()).map(s => [`Space “${s.name}”`, '', () => run('ui.tabs_to_space', { tabs, to: s.id })]) : []]
+}
+/// Closes it, and it waits in the menu. What somebody typed there may still hold a tab back.
+async function save_group(g) {
+    const name = name_of_group(g), id = await run('ui.save_group', { group: g.id })
+    if (id) notify(`“${name}” is saved. “Saved groups” in the menu opens it again.`, 'Open it now', () => run('ui.open_later', { id }))
+    else notify('There is no page in this group that could be saved.')
+}
+/// A row for each of those that wait, the newest first. Its cross deletes it.
+const later_rows = () => [...bunches.later].reverse().map(g => {
+    const e = line(g.name, g.tabs === 1 ? '1 tab' : `${g.tabs} tabs`)
+    e.setAttribute('role', 'menuitem')
+    e.insertAdjacentHTML('afterbegin', '<i class="dot"></i>')
+    e.insertAdjacentHTML('beforeend', `<span class="forget end" title="Delete (Delete)">${drawing(SMALL_CROSS)}</span>`)
+    e.firstChild.dataset.colour = g.colour
+    e.onclick = c => {
+        close_sheet()
+        if (!c.target.closest('.forget')) return run('ui.open_later', { id: g.id })
+        run('ui.drop_later', { id: g.id })
+        notify(`“${g.name}” is deleted.`, 'Undo', () => run('ui.bring_later'))
+    }
+    return e
+})
+const saved_groups = () => bunches.later.length ? [['Saved groups', '›', later_rows()]] : []
+
+// Several tabs at once. The one that shows is the first of them.
+const marked = new Set
+/// The one from which a whole stretch goes on.
+let marked_from = 0
+function mark(id, is_stretch, row) {
+    const all = in_sight_of(in_list()).map(t => t.id)
+    if (!marked.size && all.includes(state.active)) marked.add(marked_from = state.active)
+    if (is_stretch) {
+        const [a, b] = [all.indexOf(marked_from), all.indexOf(id)].sort((a, b) => a - b)
+        for (const x of all.slice(Math.max(a, 0), b + 1)) marked.add(x)
+    } else {
+        if (marked.has(id) && id !== marked_from) marked.delete(id)
+        else marked.add(id)
+        if (marked.has(id)) marked_from = id
+    }
+    draw_tabs()
+    // Its menu, Delete and Escape are for all of them now.
+    run('ui.focus', { to: 'interface' })
+    row.focus({ focusVisible: false })
+}
+function unmark() {
+    if (!marked.size) return
+    marked.clear()
+    draw_tabs()
+}
+const all_marked = () => state.tabs.filter(t => marked.has(t.id))
+function close_marked() { for (const t of all_marked()) run('ui.close', { tab: t.id }) }
+/// Somebody took one of them with the mouse: the others come along. Without a way it was a click, and only that one counts.
+function let_marked_go() {
+    const tabs = all_marked().map(t => t.id).join(' '), lead = dragged
+    if (!(lifted?.goes || held?.goes)) return unmark()
+    if (!leaves) setTimeout(() => run('ui.gather', { tabs, lead }))
+}
+function marked_menu(x, y) {
+    const all = all_marked(), tabs = all.map(t => t.id).join(' '), others = state.groups.filter(g => all.some(t => t.group !== g.id) && its_tabs(g).some(y => y.space === all[0].space))
+    open_menu([
+        ['Add to a new group', '', async () => { to_name = await run('ui.group_tabs', { tabs, into: 0 }) || 0; unmark(); if (to_name) name_group(to_name) }],
+        ...others.length ? [['Add to group', '›', others.map(g => [name_of_group(g), '', () => { run('ui.group_tabs', { tabs, into: g.id }); unmark() }])]] : [],
+        ...all.some(t => t.group) ? [['Take out of their groups', '', () => { for (const t of [...all].reverse()) if (t.group) run('ui.ungroup', { tab: t.id }); unmark() }]] : [],
+        ['Put to sleep', '', all.some(can_sleep) && (() => put_to_sleep(all))],
+        ...move_to(places_for(all)),
+        null,
+        [`Close these ${all.length} tabs`, 'Del', close_marked],
+    ], x, y)
 }
 /// Puts a tab somewhere else, into this group or none.
 const place = (tab, to, group = 0) => state.groups?.length ? run('ui.place', { tab, to, group }) : run('move', { tab, to })
@@ -2412,7 +2512,10 @@ $('bar').addEventListener('keydown', e => {
     if (!row.matches('.tab, .bunch')) return
     const all = [...$('bar').querySelectorAll('.tab, .bunch')], g = state.groups?.find(g => g.id === +row.dataset.group), at = all.indexOf(row), is_folder = row.matches('.folder'), id = +row.dataset.id
     const to = { [side ? 'ArrowDown' : 'ArrowRight']: all[at + 1], [side ? 'ArrowUp' : 'ArrowLeft']: all[at - 1], Home: all[0], End: all.at(-1) }[e.key]
-    if (to) to.focus()
+    if (e.key === ' ' && e.ctrlKey && id && $('tabs').contains(row)) mark(id, e.shiftKey, row)
+    else if (e.key === 'Escape' && marked.size) unmark(), e.stopPropagation()
+    else if (e.key === 'Delete' && marked.has(id)) close_marked()
+    else if (to) to.focus()
     else if (g && (e.key === 'Enter' || e.key === ' ' || side && (e.key === 'ArrowRight' && g.shut || e.key === 'ArrowLeft' && !g.shut))) fold_group(g)
     else if (g && e.key === 'F2') name_group(g.id)
     else if (g) return
@@ -3613,7 +3716,7 @@ const quiet_here = async () => state.quiet === 'on' && /^https?:/.test(tab()?.ur
 /// What the field at the side finds by its name: all that the menu has, some of the settings, and what the rows have for the tab that shows.
 function commands() {
     const t = tab(), to = { tab: t?.id }, can_pin = can_star(t) && !is_private && !pin_of(t)
-    return [...entries(quiet_there), ...plugin_acts(), ['Zoom in', 'Ctrl++', press('zoom in')], ['Zoom out', 'Ctrl+-', press('zoom out')],
+    return [...entries(quiet_there), ...plugin_acts(), ...bunches.later.map(g => [`Open the group “${g.name}” again`, '', () => run('ui.open_later', { id: g.id })]), ['Zoom in', 'Ctrl++', press('zoom in')], ['Zoom out', 'Ctrl+-', press('zoom out')],
         ['Pin this page', '', can_pin && (() => run('ui.pin', { ...to, into: space().root }))], ['Make this page a favourite', '', can_pin && (() => run('ui.pin', { ...to, into: FAVES }))],
         [t?.silent ? 'Unmute this tab' : 'Mute this tab', '', () => run('ui.hush', { ...to, on: !t.silent })], ['Duplicate this tab', '', is_page(t) && (() => run('ui.duplicate', to))],
         ...t ? ways_to_group(t).filter(w => !Array.isArray(w[2])).map(([name, keys, act]) => [name.replace('Add to', 'Add this tab to').replace('Take out', 'Take this tab out'), keys, act]) : [],
@@ -3638,6 +3741,7 @@ function bar_menu(x, y) {
         ['New tab', 'Ctrl+T', press('new tab')],
         ['Reopen closed tab', 'Ctrl+Shift+T', state.can_reopen && press('reopen')],
         ['Find a tab', 'Ctrl+Shift+A', state.tabs.length > 1 && press('find tab')],
+        ...saved_groups(),
         ...places.length ? [null, ...places] : [],
         null,
         ...can.includes('minimize') ? [['Minimize', on_mac ? 'Ctrl+M' : '', () => act_on_frame('minimize')]] : [],
@@ -3655,6 +3759,7 @@ function entries(quiet, menu = false) {
         ['New private window', 'Ctrl+Shift+N', press('private window')],
         ...state.can_reopen ? [['Reopen closed tab', 'Ctrl+Shift+T', press('reopen')]] : [],
         ...state.tabs.length > 1 ? [['Find a tab', 'Ctrl+Shift+A', press('find tab')]] : [],
+        ...menu ? saved_groups() : [],
         null,
         pin_of(tab()) ? ['Unpin this page', '', () => unpin(pin_of(tab()))] : [star_text(tab()), 'Ctrl+D', can_star(tab()) && press('bookmark')],
         ['Bookmarks', 'Ctrl+Shift+O', open_bookmarks],

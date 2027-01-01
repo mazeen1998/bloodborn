@@ -1,0 +1,283 @@
+/// What one does with groups of tabs besides having them: one waits until somebody opens it again, a website always gets the same one, and several tabs or a whole group
+/// go to another window or space at once. The file `later` of the profile has a line for each group that waits, `= colour space name`, and below it one for each of its
+/// pages: its address and its title. The file `group-sites` has a line for each website: its name, and the colour and the name of its group.
+namespace hemo
+
+/// A group that is out of sight until somebody opens it again.
+pub struct LaterGroup {
+    /// For as long as the browser runs.
+    pub id: u32
+    pub name: str = ""
+    pub colour: str = "sand"
+    pub space: u32 = 0
+    /// The address and the title of each.
+    pub pages: Vec<(str, str)> = []
+}
+
+/// Pages of this website go into the group with this name.
+pub struct GroupSite {
+    pub site: str
+    pub name: str
+    pub colour: str
+}
+
+priv const MOST_LATER: u64 = 500
+priv const MOST_SITES: u64 = 500
+
+fn later_in(text: str) -> Vec<LaterGroup> {
+    let (out, is_known): (Vec<LaterGroup>, bool) = ([], false)
+    for line in text.lines() {
+        if line.starts_with("= ") {
+            let words = line.split_whitespace()
+            is_known = words.len() > 2 && is_group_colour(words[1]) && out.len() < MOST_LATER
+            if is_known { out.push(LaterGroup { id: out.len().to_u32() + 1, colour: words[1].clone(), space: (std.num.parse_u64(words[2]) ?? 0).to_u32(), name: group_name(std.text.join(words.slice(3, words.len()), " ")) }) }
+            continue
+        }
+        let address = address_in(line)
+        if !is_known || !can_star(address) { continue }
+        let k = out.len() - 1
+        if out[k].pages.len() < MAX_TABS { out[k].pages.push((address.clone(), line[address.len()..].clone().trim())) }
+    }
+    out.retain({ g => !g.pages.is_empty() })
+    out
+}
+
+fn text_of_later(all: Vec<LaterGroup>) -> str {
+    let out: Vec<str> = []
+    for g in all {
+        out.push("= ${g.colour} ${g.space} ${g.name}\n")
+        for (address, title) in g.pages { out.push("$address ${one_line(title)}\n") }
+    }
+    std.text.join(out, "")
+}
+
+fn group_sites_in(text: str) -> Vec<GroupSite> {
+    let out: Vec<GroupSite> = []
+    for line in text.lines() {
+        let words = line.split_whitespace()
+        if words.len() < 3 || !is_group_colour(words[1]) || out.len() == MOST_SITES || out.any({ x => x.site == words[0] }) { continue }
+        out.push(GroupSite { site: words[0].clone(), colour: words[1].clone(), name: group_name(std.text.join(words.slice(2, words.len()), " ")) })
+    }
+    out
+}
+
+fn text_of_group_sites(all: Vec<GroupSite>) -> str { std.text.join(["${x.site} ${x.colour} ${x.name}\n" for x in all], "") }
+
+/// What a website is called here: its host, but for a `www.` before that. Nothing for what is none.
+fn group_site(address: str) -> str {
+    if !address.starts_with("http:") && !address.starts_with("https:") { return "" }
+    let origin = site_of(address)
+    let at = origin.find("://") ?? return ""
+    let host = origin[at + 3..].clone()
+    if host.starts_with("www.") { host[4..].clone() } else { host }
+}
+
+/// Whether this profile can keep any of that.
+pub fn Browser.keeps_groups(b: Browser) -> bool { b.options.window && !b.is_driven && !b.is_private() && b.profile.folder != "" }
+
+pub fn Browser.later_groups(b: Browser) -> Vec<LaterGroup> { b.later.clone() }
+pub fn Browser.sites_with_groups(b: Browser) -> Vec<str> { [x.site.clone() for x in b.group_sites] }
+
+fn Browser.recall_later(mut b: Browser) needs { std.sys.Fs } {
+    if !b.keeps_groups() { return }
+    b.later = later_in(std.sys.Fs.read_text("${b.profile.folder}/later") ?? "")
+    b.group_sites = group_sites_in(std.sys.Fs.read_text("${b.profile.folder}/group-sites") ?? "")
+}
+
+priv fn Browser.write_later(mut b: Browser) needs { Machine } {
+    b.keep("${b.profile.folder}/later", std.bytes.of_str(text_of_later(b.later)))
+    b.news.push(.Tabs)
+}
+
+priv fn Browser.write_group_sites(mut b: Browser) needs { Machine } {
+    b.keep("${b.profile.folder}/group-sites", std.bytes.of_str(text_of_group_sites(b.group_sites)))
+    b.news.push(.Tabs)
+}
+
+// Groups that wait
+
+/// Closes a group, and remembers its pages until somebody opens it again. Answers which one that is, or 0 if it has no page that could come back.
+pub fn Browser.save_for_later(mut b: Browser, group: u32) -> u32 needs { Machine } {
+    if !b.keeps_groups() || group == 0 { return 0 }
+    let k = b.groups.find_index({ g => g.id == group }) ?? return 0
+    let t = b.tabs.find_index({ x => x.group == group }) ?? return 0
+    let (window, space, all) = (b.tabs[t].window, b.tabs[t].space, [x.id for x in b.tabs if x.group == group])
+    let pages: Vec<(str, str)> = []
+    for x in b.tabs {
+        if x.group != group { continue }
+        let p = x.past() ?? continue
+        if p.at < p.visits.len() && can_star(p.visits[p.at].0) { pages.push((p.visits[p.at].0.clone(), one_line(cut(p.visits[p.at].1, MAX_TITLE)))) }
+    }
+    if pages.is_empty() { return 0 }
+    if b.later.len() >= MOST_LATER { b.news.push(.Notice("There are $MOST_LATER saved groups already")); return 0 }
+    let id = 1u32
+    for g in b.later { id = std.num.max(id, g.id + 1) }
+    b.later.push(LaterGroup { id, name: b.groups[k].name.clone(), colour: b.groups[k].colour.clone(), space, pages })
+    b.write_later()
+    // Its window stays, whatever else it has.
+    if !b.strip(window).any({ x => !all.contains(x) }) { let _ = b.open_tab("about:blank", true, 0, 0, window) }
+    for x in all { b.ask_to_close(x) }
+    id
+}
+
+/// Opens one of them again, in this window and in its space. Each page loads once somebody looks at it.
+pub fn Browser.open_later(mut b: Browser, id: u32, window: u32) -> bool needs { Machine } {
+    let k = b.later.find_index({ g => g.id == id }) ?? return false
+    let g = b.later[k].clone()
+    if b.tabs.len() + g.pages.len() > MAX_TABS { b.news.push(.Notice("There is no room for so many tabs")); return false }
+    let _ = b.later.try_remove(k)
+    if b.has_side { b.go_to_space(window, g.space) }
+    let (was, group, first) = (b.active_in(window), b.add_group(g.name, g.colour, window), 0u32)
+    for (address, title) in g.pages {
+        let x = b.open_past(PastTab { visits: [(address.clone(), title.clone(), 0.0)], at: 0, space: g.space, group }, false, 0, window)
+        if first == 0 { first = x }
+    }
+    b.write_later()
+    b.groups_changed()
+    if first != 0 { b.select(first) }
+    // Nobody needs the empty one from which they came.
+    if b.tab(was) is .Some(t) && b.tabs[t].is_fresh() && b.tabs[t].group == 0 { b.close_tab(was) }
+    true
+}
+
+pub fn Browser.drop_later(mut b: Browser, id: u32) needs { Machine } {
+    let k = b.later.find_index({ g => g.id == id }) ?? return
+    b.later_dropped = b.later.try_remove(k)
+    b.write_later()
+}
+
+/// The one that somebody deleted last is there again.
+pub fn Browser.bring_later(mut b: Browser) needs { Machine } {
+    if move std.mem.replace(mut b.later_dropped, .None) is .Some(g) {
+        b.later.push(g)
+        b.write_later()
+    }
+}
+
+// Websites with a group of their own
+
+/// From now on the pages of the website in this tab go into its group, or into one with the name of the website. Or no longer.
+pub fn Browser.group_site_here(mut b: Browser, tab: u32, on: bool) needs { Machine } {
+    let t = b.tab(tab) ?? return
+    let site = group_site(b.tabs[t].url)
+    if site == "" || !b.keeps_groups() { return }
+    b.group_sites.retain({ x => x.site != site })
+    if !on || b.group_sites.len() >= MOST_SITES { return b.write_group_sites() }
+    if b.tabs[t].group == 0 {
+        let g = b.group_tab(tab)
+        if g == 0 { return b.write_group_sites() }
+        b.change_group(g, site, "")
+    }
+    t = b.tab(tab) ?? return
+    let (window, k) = (b.tabs[t].window, b.groups.find_index({ g => g.id == b.tabs[t].group }) ?? return)
+    // Its name is how others find it.
+    if b.groups[k].name == "" { b.groups[k].name = group_name(site) }
+    b.group_sites.push(GroupSite { site: site.clone(), name: b.groups[k].name.clone(), colour: b.groups[k].colour.clone() })
+    b.write_group_sites()
+    for id in [x.id for x in b.tabs if x.window == window && x.group == 0 && group_site(x.url) == site] { b.group_by_site(id, "") }
+    b.groups_changed()
+}
+
+/// A tab has come to a page. If it was on another website before, `was`, and is in no group, it goes into the one of this website.
+fn Browser.group_by_site(mut b: Browser, tab: u32, was: str) needs { Machine } {
+    if b.group_sites.is_empty() { return }
+    let t = b.tab(tab) ?? return
+    let site = group_site(b.tabs[t].url)
+    if site == "" || b.tabs[t].group != 0 || group_site(was) == site || !b.may_group(t) || b.is_behind(b.tabs[t].window) || b.little(b.tabs[t].window).is_some() { return }
+    let k = b.group_sites.find_index({ x => x.site == site }) ?? return
+    let (name, colour, window, space) = (b.group_sites[k].name.clone(), b.group_sites[k].colour.clone(), b.tabs[t].window, b.tabs[t].space)
+    for g in b.groups_of(window) {
+        if g.name == name && b.tabs.any({ x => x.group == g.id && x.window == window && x.space == space }) { let _ = b.group_tab(tab, g.id); return }
+    }
+    let g = b.group_tab(tab)
+    if g != 0 { b.change_group(g, name, colour) }
+}
+
+/// The group has another name or colour. New pages of its websites still go there.
+fn Browser.follow_group_name(mut b: Browser, was: str, k: u64) needs { Machine } {
+    let (name, colour) = (b.groups[k].name.clone(), b.groups[k].colour.clone())
+    if was == "" || name == "" || !b.group_sites.any({ x => x.name == was && (x.name != name || x.colour != colour) }) { return }
+    for x in mut b.group_sites { if x.name == was { x.name = name.clone(); x.colour = colour.clone() } }
+    b.write_group_sites()
+}
+
+// Several at once
+
+/// The other windows that a tab could go to, each with the name of what shows there.
+pub fn Browser.other_windows(b: Browser, window: u32) -> Vec<(u32, str)> {
+    [(f.id, if b.tab(f.active) is .Some(t) { b.tabs[t].name() } else { "" }) for f in b.fronts if f.id != window && !f.is_behind && !f.is_closed && f.little.is_none()]
+}
+
+/// Those of these tabs that are there and the user's, in the order of the strip.
+priv fn Browser.in_strip_order(b: Browser, all: Vec<u32>) -> Vec<u32> { [t.id for t in b.tabs if t.agent == 0 && all.contains(t.id)] }
+
+/// The groups of these tabs that leave none behind, with the tabs of each: they stay groups wherever those go.
+priv fn Browser.whole_groups(b: Browser, all: Vec<u32>) -> Vec<(u32, u32)> {
+    [(t.id, t.group) for t in b.tabs if t.group != 0 && all.contains(t.id) && !b.tabs.any({ x => x.group == t.group && !all.contains(x.id) })]
+}
+
+/// Puts several tabs into a new group, or into this one. Answers which one that is.
+pub fn Browser.group_tabs(mut b: Browser, all: Vec<u32>, into: u32 = 0) -> u32 needs { Machine } {
+    let group = into
+    for id in b.in_strip_order(all) { let g = b.group_tab(id, group); if group == 0 { group = g } }
+    group
+}
+
+/// Somebody had hold of one of these tabs and let it go: the others come to where that is, before it and behind it as they were.
+pub fn Browser.gather_tabs(mut b: Browser, all: Vec<u32>, lead: u32) needs { Machine } {
+    let l = b.tab(lead) ?? return
+    let (window, space, group, is_before) = (b.tabs[l].window, b.tabs[l].space, b.tabs[l].group, true)
+    let last = lead
+    for id in all {
+        if id == lead { is_before = false; continue }
+        let t = b.tab(id) ?? continue
+        if b.tabs[t].window != window || b.tabs[t].space != space || !b.may_group(t) { continue }
+        b.leave_row(id)
+        t = b.tab(id) ?? continue
+        let x = try b.tabs.remove(t)
+        if move x is .Ok(x) {
+            x.group = group
+            let at = if is_before { b.tab(lead) ?? 0 } else { (b.tab(last) ?? 0) + 1 }
+            let _ = try b.tabs.insert(at, x)
+        }
+        if !is_before { last = id }
+    }
+    b.groups_changed()
+}
+
+/// Moves several tabs to another window, or to a new one for 0.
+pub fn Browser.move_tabs(mut b: Browser, all: Vec<u32>, to: u32 = 0) needs { Machine } {
+    let some = b.in_strip_order(all)
+    if some.is_empty() { return }
+    let (whole, from) = (b.whole_groups(some), b.tabs[b.tab(some[0]) ?? 0].window)
+    let window = to
+    if to == 0 {
+        // They have one of their own already.
+        if !b.tabs.any({ x => x.window == from && !some.contains(x.id) }) { return }
+        window = b.add_front(.None)
+        let k = b.front_at(window)
+        b.fronts[k].is_apart = true
+    } else if !b.other_windows(from).any({ x => x.0 == to }) { return }
+    let shown = b.active_in(from)
+    for id in some { let _ = b.carry_over(id, window, MAX_TABS) }
+    for (id, g) in whole { if b.tab(id) is .Some(t) { b.tabs[t].group = g } }
+    b.groups_changed()
+    b.select(if some.contains(shown) { shown } else { some[0] })
+    b.fit_all()
+}
+
+/// The same for another space of their window.
+pub fn Browser.tabs_to_space(mut b: Browser, all: Vec<u32>, space: u32) needs { Machine } {
+    if !b.profile.spaces.any({ s => s.id == space }) { return }
+    let some = b.in_strip_order(all)
+    let whole = b.whole_groups(some)
+    let now: Vec<(u32, u32)> = []
+    for id in some {
+        b.move_to_space(id, space)
+        // With other sign-ins it is another tab there, the last one that was opened.
+        let new = if b.tab(id).is_some() { id } else { b.last_tab }
+        if whole.find_index({ x => x.0 == id }) is .Some(k) { now.push((new, whole[k].1)) }
+    }
+    for (id, g) in now { if b.tab(id) is .Some(t) && b.tabs[t].space == space { b.tabs[t].group = g } }
+    b.groups_changed()
+}

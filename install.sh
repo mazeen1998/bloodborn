@@ -30,6 +30,8 @@ main() {
     # A browser that is running keeps the file that it was started from.
     mv -f "$new/bin/bloodborn" "$to/bin/"
     cp -R "$new/share" "$to/"
+    # GNOME looks for new icons only once the date of this folder is another.
+    touch "$to/share/icons/hicolor" "$to/share/icons"
     # Desktops don't show a program that they can't find, and few have this folder in the PATH that they were started with.
     # Quotes only where it has to have them: xdg-settings doesn't find a program in quotes, so it could never open links.
     case $to in *[!A-Za-z0-9/._-]*) q='"' ;; *) q= ;; esac

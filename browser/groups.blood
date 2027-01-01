@@ -15,13 +15,15 @@ priv const MOST_GROUP_NAME: u64 = 40
 /// The colours that spaces have, too: `spaces.blood`.
 priv const GROUP_COLOURS: [str; 6] = ["sky", "moss", "plum", "honey", "sea", "sand"]
 
+priv fn is_group_colour(x: str) -> bool { GROUP_COLOURS[..].any({ c => c == x }) }
+
 priv fn group_name(name: str) -> str { cut(std.text.join(one_line(name).split_whitespace(), " "), MOST_GROUP_NAME) }
 
 fn groups_in(text: str) -> Vec<TabGroup> {
     let out: Vec<TabGroup> = []
     for line in text.lines() {
         let words = line.split_whitespace()
-        if words.len() < 3 || !GROUP_COLOURS[..].any({ c => c == words[1] }) || out.len() == MOST_GROUPS { continue }
+        if words.len() < 3 || !is_group_colour(words[1]) || out.len() == MOST_GROUPS { continue }
         let id = std.num.parse_u64(words[0]) ?? continue
         if id == 0 || id > 1_000_000_000 || out.any({ g => g.id.to_u64() == id }) { continue }
         out.push(TabGroup { id: id.to_u32(), colour: words[1].clone(), is_shut: words[2] == "shut", name: group_name(std.text.join(words.slice(3, words.len()), " ")) })
@@ -131,14 +133,8 @@ pub fn Browser.group_tab(mut b: Browser, id: u32, into: u32 = 0) -> u32 needs { 
         b.groups_changed()
         return into
     }
-    b.drop_empty_groups()
-    if b.groups.len() >= MOST_GROUPS { return 0 }
-    let new = 1u32
-    for g in b.groups { new = std.num.max(new, g.id + 1) }
-    let taken = [g.colour.clone() for g in b.groups_of(window)]
-    let colour = GROUP_COLOURS[b.groups.len() % 6].clone()
-    for c in GROUP_COLOURS { if !taken.contains(c) { colour = c.clone(); break } }
-    b.groups.push(TabGroup { id: new, colour })
+    let new = b.add_group("", "", window)
+    if new == 0 { return 0 }
     // One from the middle of another group stands behind that.
     let was = b.tabs[t].group
     let row = [b.tabs[i].id for i in b.row_with(t)]
@@ -147,6 +143,18 @@ pub fn Browser.group_tab(mut b: Browser, id: u32, into: u32 = 0) -> u32 needs { 
         if b.tab(x) is .Some(i) { b.tabs[i].group = new }
     }
     b.groups_changed()
+    new
+}
+
+/// Another group, which needs a tab at once. Without a colour it gets one that no other has in this window. Answers its number, or 0 if there are too many.
+fn Browser.add_group(mut b: Browser, name: str, colour: str, window: u32) -> u32 {
+    b.drop_empty_groups()
+    if b.groups.len() >= MOST_GROUPS { return 0 }
+    let new = 1u32
+    for g in b.groups { new = std.num.max(new, g.id + 1) }
+    let (taken, its) = ([g.colour.clone() for g in b.groups_of(window)], GROUP_COLOURS[b.groups.len() % 6].clone())
+    for c in GROUP_COLOURS { if !taken.contains(c) { its = c.clone(); break } }
+    b.groups.push(TabGroup { id: new, name: group_name(name), colour: if is_group_colour(colour) { colour.clone() } else { its } })
     new
 }
 
@@ -197,8 +205,10 @@ pub fn Browser.split_group(mut b: Browser, group: u32) needs { Machine } {
 
 pub fn Browser.change_group(mut b: Browser, group: u32, name: str, colour: str) needs { Machine } {
     let k = b.groups.find_index({ g => g.id == group }) ?? return
+    let was = b.groups[k].name.clone()
     b.groups[k].name = group_name(name)
-    if GROUP_COLOURS[..].any({ c => c == colour }) { b.groups[k].colour = colour.clone() }
+    if is_group_colour(colour) { b.groups[k].colour = colour.clone() }
+    b.follow_group_name(was, k)
     b.groups_changed()
 }
 
