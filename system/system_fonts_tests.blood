@@ -8,7 +8,7 @@ test "a file of fonts that an older version could not read or read in another wa
         let s = std.sys.Fs.stat("$home/a.ttf")?
         let known = InstalledFace { family: "as it was", weight: 400, italic: false, monospace: false, blocks: [0], names: [] }
         let path = std.path.join_in(std.path.host_flavor(), home, "a.ttf")
-        let tries: Vec<(str, i64, Vec<InstalledFace>, bool)> = [("0.1.0", 1, [known.clone()], true), ("0.1.0$MEANS", 1, [], true), ("0.1.0$MEANS", 1, [known.clone()], false), ("$VERSION$MEANS", 1, [], false), ("$VERSION$MEANS", changed_at(home, std.i64.MAX), [known.clone()], false)]
+        let tries: Vec<(str, i64, Vec<InstalledFace>, bool)> = [("0.0.1", 1, [known.clone()], true), ("0.0.1$MEANS", 1, [], true), ("0.0.1$MEANS", 1, [known.clone()], false), ("$VERSION$MEANS", 1, [], false), ("$VERSION$MEANS", changed_at(home, std.i64.MAX), [known.clone()], false)]
         for (version, at, faces, is_read) in tries {
             // The last one names a file that isn't there, which nobody notices.
             let path = if at == 1 { path.clone() } else { "gone" }
@@ -36,7 +36,7 @@ test "what nearly every page wants is told first, then what many of them name, a
             if !is_new {
                 // An older version that could read none of them.
                 let old = unpack<FontFiles>(std.sys.Fs.read("$home.list") ?? []) ?? FontFiles { version: "", folders: [], list: [] }
-                old.version = "0.1.0$MEANS"
+                old.version = "0.0.1$MEANS"
                 for f in mut old.list { f.faces = [] }
                 std.sys.Fs.write("$home.list", pack(old)) ?? ()
             }
@@ -61,7 +61,7 @@ test "after an update all hear at once of the fonts as the last version knew the
         let path = std.path.join_in(std.path.host_flavor(), home, "a.ttf")
         let seen: Vec<(str, bool)> = []
         for at in [changed_at(home, std.i64.MAX), 1] {
-            std.sys.Fs.write("$home.list", pack(FontFiles { version: "0.1.0$MEANS", folders: [(home.clone(), at)], list: [FontFile { path: path.clone(), size: s.len, modified: s.modified.ns, faces: [known.clone()] }] })) ?? ()
+            std.sys.Fs.write("$home.list", pack(FontFiles { version: "0.0.1$MEANS", folders: [(home.clone(), at)], list: [FontFile { path: path.clone(), size: s.len, modified: s.modified.ns, faces: [known.clone()] }] })) ?? ()
             let told: std.sync.Channel<(Vec<FontFile>, bool)> = std.sync.Channel.new(3)
             let all = installed_fonts([home.clone()], "$home.list", { some, is_all => let _ = told.try_send((some.clone(), is_all)) })
             told.close_drain({ move x => for f in x.0 { for y in f.faces { seen.push((y.family.clone(), x.1)) } } })

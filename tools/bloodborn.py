@@ -109,6 +109,8 @@ def ours():
         t = re.sub(r'(?m)^/// The four drops of `brand/mark.svg`', '/// The two cells of `brand/mark.svg`', t)
         return re.sub(r'(?m)^const MARK: str = ".*"$', lambda _: f'const MARK: str = "{mark}"', t)
     edit('browser/browser.blood', browser)
+    # An older version, and ours counts from there.
+    edit('system/system_fonts_tests.blood', lambda t: t.replace('0.1.0', '0.0.1'))
     edit('package.blood', lambda t: re.sub(r'(?m)^(    version: )".*"', rf'\1"{VERSION}"', t))
 
     def newer(t):
