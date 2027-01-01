@@ -3316,7 +3316,7 @@ async function look() {
         complete()
     }
     // The question says it already.
-    if (n && !last) offers.unshift({ is_last: true, url: '', title: n === 1 ? 'Reopen the last tab' : `Reopen the last ${n} tabs`, names: r.last.filter(x => x).join(', ') })
+    if (n && !lately) offers.unshift({ is_last: true, url: '', title: n === 1 ? 'Reopen the last tab' : `Reopen the last ${n} tabs`, names: r.last.filter(x => x).join(', ') })
     // Whoever is new here has nothing to go to yet, but maybe in another browser.
     if (!text && !offers.length && tab()?.fresh && !is_private && !r.bare) {
         const all = await run('ui.others')
@@ -3447,7 +3447,7 @@ function take(offer, apart) {
         else leave_address()
         return offer.act()
     }
-    if (offer.is_last) last = null, run('ui.reopen')
+    if (offer.is_last) lately = null, run('ui.reopen')
     else if (offer.tab && beside) run('ui.beside', { tab: offer.tab, to: beside })
     else if (offer.tab && !apart) run('select', { tab: offer.tab })
     else if (is_pinned(offer) && !apart && !beside) run('ui.open_pin', { what: url, folder: offer.folder })
