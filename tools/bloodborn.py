@@ -14,7 +14,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 OURS = 'https://github.com/mazeen1998/bloodborn'
-VERSION = '0.1.2'
+VERSION = '0.1.3'
 RELEASE_KEYS = ('56ea22283a31ece6b75e7e84d865870ba03601a0a67116cfa97c91fb3debab7b', 'f2f1c9078fb6748903569399a04e67ceacf2743d75ea0bc8d8fb9bc2c7b2d30a')
 
 # Written for Bloodborn: a merge leaves them alone.

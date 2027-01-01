@@ -35,6 +35,8 @@ pub struct Near {
     tidies: f64 = 0.0
     /// How much work makes it worth it.
     worth: f64 = WORTH
+    /// From when on it comes even if something moves.
+    overdue: f64 = std.f64.INFINITY
     tidied: bool = false
     /// Then it looks at all objects: `looks_soon`.
     looks: bool = false
@@ -110,6 +112,8 @@ pub struct Near {
 const WORTH: f64 = 100.0
 const SETTLES: f64 = 3000.0
 const TIDY_EVERY: f64 = 10_000.0
+/// How long something that moves can put it off. A film that began by itself kept a fifth of the memory of reddit.com until it was over, and most news never come to rest.
+const LONGEST: f64 = 6000.0
 /// How often a page that never rests looks whether it had little to do, and how much that is.
 const AIR_EVERY: f64 = 5000.0
 const LITTLE: f64 = 500.0
@@ -756,6 +760,7 @@ priv fn Page.tidy(mut p: Page, status: Status, now: f64) -> Status {
     }
     let is_here = p.ready == .Complete || p.opening.kind == .Worker || now > p.started + TIDY_EVERY
     if !is_here || p.near.tidies == 0.0 || has_frame(p.out) { p.near.tidies = p.near.tidies.max(now + SETTLES) }
+    if !is_here || p.near.worked < p.near.worth { p.near.overdue = std.f64.INFINITY } else if p.near.overdue == std.f64.INFINITY { p.near.overdue = p.near.tidies.max(now + LONGEST) }
     let .Idle(due) = status else { return status }
     if is_here { p.air(now) }
     let trimmed = false
@@ -765,7 +770,9 @@ priv fn Page.tidy(mut p: Page, status: Status, now: f64) -> Status {
     // A Worker may stand still in `Atomics.wait` for good. Then its script needs what it has, but not what is left of the time before.
     let is_held = (p.paused || p.near.paused.is_some()) && p.vm.stands_until() <= now
     if p.near.worked < p.near.worth || is_held { return .Idle(if at.is_finite() { .Some(at) } else { .None }) }
-    if now < p.near.tidies { return .Idle(.Some(p.near.tidies.min(at))) }
+    let moves = now < p.near.tidies
+    if moves && (p.rests() || now < p.near.overdue) { return .Idle(.Some(p.near.tidies.min(at).min(if p.rests() { std.f64.INFINITY } else { p.near.overdue }))) }
+    if moves && p.is_rolled() { return .Idle(.Some(at.min(now + 1000.0))) }
     if p.vm.exec.pack() || p.vm.exec.pack_code() { return .Busy }
     // Such a look only begins here, and `clean_up` ends it.
     // More by an eighth, new or old: what was there at a collection counts as in use until somebody looks at everything.
@@ -788,7 +795,8 @@ priv fn Page.tidy(mut p: Page, status: Status, now: f64) -> Status {
         for q in mut p.near.away { if q.around.is_some() || q.hidden { q.drop_view() } }
     } else {
         if collects { js.collect_new(mut p) }
-        if !p.paused && p.css.is_full(true) && p.css.is_waste(p.dom, true) {
+        // Not while something moves: to work out all styles again would hold that up.
+        if !moves && !p.paused && p.css.is_full(true) && p.css.is_waste(p.dom, true) {
             p.forget_styles()
             p.update_layout()
         }
@@ -798,7 +806,7 @@ priv fn Page.tidy(mut p: Page, status: Status, now: f64) -> Status {
     // Only where all cells of a page of memory are free can that go: `Vm.holes`.
     while p.vm.give_back_some() {}
     if !p.paused { p.vm.close_up() }
-    p.near.tidied = true
+    if moves { p.near.is_aired = true } else { p.near.tidied = true }
     let _ = std.mem.trim_heap()
     .Busy
 }
@@ -900,14 +908,20 @@ pub fn Page.busy_from(p: Page) -> f64 {
     at
 }
 
+/// Whether somebody scrolls one of the pages here, or did a moment ago.
+priv fn Page.is_rolled(p: Page) -> bool {
+    for i in 0..p.near.seats.len() {
+        let x = p.of_realm(i.to_u8())
+        if p.near.seats[i].held && (x.web.glides.move_on() || p.vm.now < web.last_roll(x) + 1000.0) { return true }
+    }
+    false
+}
+
 /// The memory of all pages here is cleaned up when none of them has anything left to do: it would hold up the others. Nor while somebody scrolls, who
 /// sees a tenth of a second go by on a large page.
 priv fn Page.clean_up(mut p: Page) -> bool {
     if p.vm.debt <= p.vm.debt_limit / 2 && !p.vm.has_looked() { return p.vm.give_back_some() || js.look_ahead(mut p, p.vm.live > p.vm.live_limit) }
-    for i in 0..p.near.seats.len() {
-        let x = p.of_realm(i.to_u8())
-        if p.near.seats[i].held && (x.web.glides.move_on() || p.vm.now < web.last_roll(x) + 1000.0) { return false }
-    }
+    if p.is_rolled() { return false }
     p.profile.part = .Scripts
     js.collect_new(mut p)
     true
