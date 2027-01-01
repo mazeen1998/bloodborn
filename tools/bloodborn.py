@@ -18,7 +18,7 @@ VERSION = '0.1.0'
 RELEASE_KEYS = ('56ea22283a31ece6b75e7e84d865870ba03601a0a67116cfa97c91fb3debab7b', 'f2f1c9078fb6748903569399a04e67ceacf2743d75ea0bc8d8fb9bc2c7b2d30a')
 
 # Written for Bloodborn: a merge leaves them alone.
-KEPT = ['README.md', 'brand', 'install.sh', 'tools/sign.py', 'tools/bloodborn.py', '.github/workflows/release.yml', '.github/SECURITY.md', '.github/CONTRIBUTING.md', '.github/ISSUE_TEMPLATE']
+KEPT = ['README.md', 'brand', 'install.sh', 'tools/sign.py', 'tools/bloodborn.py', '.github/workflows/release.yml', '.github/workflows/ci.yml', '.github/SECURITY.md', '.github/CONTRIBUTING.md', '.github/ISSUE_TEMPLATE']
 # For systems that Bloodborn has no builds for yet, or pictures of Hemoglobin.
 GONE = ['install.ps1', '.github/workflows/mac.yml', '.github/workflows/win.yml', '.github/CODEOWNERS', '.github/notarize.sh', '.github/mac-*', '.github/win-*', 'docs/assets/*']
 # Numbers and texts about Hemoglobin itself, and licences.
@@ -127,7 +127,6 @@ def ours():
         return t
     edit('tools/pack.py', pack)
     edit('packaging/io.github.mazeen1998.bloodborn.metainfo.xml', lambda t: re.sub(r'  <releases>.*?</releases>', f'  <releases>\n    <release version="{VERSION}" date="2027-01-01"/>\n  </releases>', t, flags=re.S))
-    edit('.github/workflows/ci.yml', lambda t: re.sub(r'(?m)^(        os: ).*$', r'\1[ubuntu-24.04]', t))
     # Its pictures show Hemoglobin.
     edit('docs/plugins.md', lambda t: re.sub(r'<picture>.*?</picture>\n\n?', '', t, flags=re.S))
 
