@@ -1914,7 +1914,8 @@ test "a page that moves all the time gives back what nobody needs once it has li
 
 test "what loading left behind goes after some seconds, even if something moves all the time" {
     let l = lab_with([("https://a.example/", "<!doctype html><title>x</title><p id=p>0</p><script>let n = 0; setInterval(() => { p.textContent = ++n }, 400)</script>")])
-    l.run(2500.0)
+    l.run(12000.0)
+    // What came with the start of the page.
     let _ = l.p.near.take_tidied()
     // Here work takes no time, so it is told.
     l.p.near.worked = 1000.0
@@ -1922,7 +1923,7 @@ test "what loading left behind goes after some seconds, even if something moves 
     let waits = l.p.near.worked >= 1000.0
     l.run(6000.0)
     // Not as at rest, where more goes: the page still moves.
-    assert "$waits ${l.p.near.worked < 1000.0} ${l.p.near.take_tidied()} ${l.eval("n > 25")}" == "true true false true"
+    assert "$waits ${l.p.near.worked < 1000.0} ${l.p.near.take_tidied()} ${l.eval("n > 50")}" == "true true false true"
 }
 
 test "a page that rests forgets the styles that a script left behind, before that would stop somebody" {
