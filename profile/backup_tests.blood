@@ -51,10 +51,12 @@ test "bookmarks, groups, spaces and settings come back from a backup, and nothin
             assert b.bring_backup("[x]").contains("no backup")
         }
         // Nothing else of the profile can come from such a file.
-        let dir = std.r#test.TempDir.new()?
-        std.sys.write_text("${dir.path()}/restore", backup_text("x", [("quiet", "off\n"), ("cookies", "x\n"), ("../out", "x\n")]))?
-        settle_backup(dir.path())
-        assert std.sys.Fs.read_text("${dir.path()}/quiet")? == "off\n" && !(std.sys.Fs.exists("${dir.path()}/cookies") ?? true) && !(std.sys.Fs.exists("${dir.path()}/../out") ?? true)
-        dir.close()?
+        with_lab(true) { mut b =>
+            let folder = b.profile.folder.clone()
+            std.sys.Fs.write_atomic("$folder/restore", std.bytes.of_str(backup_text("x", [("quiet", "off\n"), ("cookies", "x\n"), ("../out", "x\n")]))) ?? ()
+            settle_backup(folder)
+            assert (std.sys.Fs.read_text("$folder/quiet") ?? "") == "off\n" && (std.sys.Fs.read_text("$folder/cookies") ?? "none") != "x\n"
+            assert (std.sys.Fs.read_text("$folder/../out") ?? "none") == "none"
+        }
     } }
 }
