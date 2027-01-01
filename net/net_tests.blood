@@ -12,7 +12,7 @@ test "a page and what it loads" {
             assert field(sent, "accept").starts_with("text/html") && field(sent, "accept-encoding") == "gzip, deflate, br, zstd"
             assert field(sent, "sec-fetch-mode") == "navigate" && field(sent, "sec-fetch-dest") == "document" && field(sent, "sec-fetch-site") == "none"
             assert field(sent, "sec-fetch-user") == "?1" && field(sent, "origin") == "" && field(sent, "referer") == ""
-            assert field(sent, "sec-ch-ua").contains("\"Bloodborn\"") && field(sent, "sec-ch-ua-mobile") == "?0" && field(sent, "sec-ch-ua-platform") != ""
+            assert field(sent, "sec-ch-ua").contains("\"Chromium\"") && !field(sent, "sec-ch-ua").contains("Bloodborn") && field(sent, "sec-ch-ua-mobile") == "?0" && field(sent, "sec-ch-ua-platform") != ""
 
             let r = request(5, "$site${say([("body", "{}")])}")
             r.headers = [("X-Mine", "a"), ("Cookie", "evil=1"), ("Host", "evil"), ("Sec-Fetch-Site", "none"), ("Sec-CH-UA", "fake"), ("Bad\nName", "x"), ("X-Bad", "a\r\nb: c"), ("Accept", "application/json")]

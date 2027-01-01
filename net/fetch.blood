@@ -383,7 +383,7 @@ priv fn Net.ask(n: Net, mut h: Hand, mut q: Quest, plain: Option<Relation> = .No
     }
     if is_named && a.status == 401 { n.forget_logins(q.to.origin(), q.who.user) }
     // It may be the name that we carry for the others: once more, by our own.
-    if a.status == 403 && q.mode is .Navigate && q.method == "GET" && q.who.agent.is_empty() && n.agent_of(q) == n.agent && n.name_ourselves(q.to.origin(), true, q.who.user) {
+    if a.status == 403 && q.mode is .Navigate && q.method == "GET" && q.who.agent.is_empty() && n.agent_of(q) == n.usual_agent() && n.name_ourselves(q.to.origin(), true, q.who.user) {
         let same = q.clone()
         let again = try n.ask(mut h, mut same)
         if move again is .Ok(r) {
@@ -396,7 +396,7 @@ priv fn Net.ask(n: Net, mut h: Hand, mut q: Quest, plain: Option<Relation> = .No
         let _ = n.name_ourselves(q.to.origin(), false, q.who.user)
     }
     // Who lets us in by that name doesn't mind it. What is refused later has another reason, such as a check that a person can pass.
-    if a.status < 300 && q.mode is .Navigate && n.agent_of(q) == n.agent { let _ = n.name_ourselves(q.to.origin(), false, q.who.user) }
+    if a.status < 300 && q.mode is .Navigate && n.agent_of(q) == n.usual_agent() { let _ = n.name_ourselves(q.to.origin(), false, q.who.user) }
     n.take_cookies(q, a, now)
     // From now on it gets what it can't do without.
     if n.take_hints(q, a, now) && q.method == "GET" {
