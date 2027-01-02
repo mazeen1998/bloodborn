@@ -111,6 +111,7 @@ pub struct Browser {
     agents: Vec<Agent>
     /// There was a tab once.
     has_opened: bool = false
+    starter: Starter = Starter {}
     /// A page process ended while it waited for something to do. Another one would, too.
     spares_fail: bool = false
     /// Runs that a page asked for with `hemo.run`: the run, the page, and its number for it.
@@ -841,6 +842,7 @@ priv fn Browser.close(move b: Browser) needs { Machine } {
     b.end_downloads()
     b.forget_given()
     for t in 0..b.tabs.len() { b.end_print(t) }
+    b.starter.stop()
     for p in mut b.pages { p.stop() }
     b.speaker.close(0.0)
     // So nobody of the network waits for an answer of it any more.
@@ -1166,12 +1168,19 @@ fn Browser.give_process(mut b: Browser, number: u32, picture: page.Picture) -> b
     let env: Vec<str> = ["BLOOD_THREADS=$hands"]
     // Where the usual pieces are larger than 4 KB, large ones have up to 512 MB.
     if std.os.target() is .Linux { if Paper.getpagesize() == 4096 { env.push(LARGE_PAGES.clone()) } }
-    let c = Process.start(page_program(b.options.program), "--page", env, b.pages[i].sheet.fd, b.pages[i].trays.fd) catch {
-        std.sys.IoError { kind, .. } => {
-            b.news.push(.Notice("A page could not start: ${kind.message()}"))
-            return false
+    let (program, sheet, trays) = (page_program(b.options.program), b.pages[i].sheet.fd, b.pages[i].trays.fd)
+    let copied = b.starter.page(sheet, trays)
+    let c = match move copied {
+        .Some(c) => move c
+        .None => Process.start(program, "--page", env, sheet, trays) catch {
+            std.sys.IoError { kind, .. } => {
+                b.news.push(.Notice("A page could not start: ${kind.message()}"))
+                return false
+            }
         }
     }
+    // A single page is there sooner without one.
+    if b.options.window || b.host.listener >= 0 || b.pages.any({ p => p.process.is_some() }) { b.starter.begin(program, env) }
     let token = std.sys.Token { raw: PAGES + number.to_u64() }
     if (try std.sys.Poll.register(mut b.poll, c.fd, token, std.sys.Interest.of(.Readable))).is_err() {
         c.stop()

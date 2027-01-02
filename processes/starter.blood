@@ -1,0 +1,256 @@
+/// The process that makes page processes on Linux: `hemo --pages`. It makes one page and never gives it anything to do. Each page after that is a copy of this process, and has in common with
+/// the others what nobody has written to since. That is most of what a page has before it reads anything, and a website with ads has dozens that read next to nothing.
+/// It hears of descriptors and of nothing else, so no page finds anything of another one in there. But what they have in common is at the same place in each: whoever finds out where
+/// something is in one of them knows it for the others, too.
+namespace hemo
+
+const STARTER: str = "--pages"
+
+/// One that ended by itself so often isn't started again, and each page begins from nothing, as elsewhere.
+priv const MOST_STARTERS: u32 = 3
+/// How long the browser waits for the number of a page, in milliseconds. It takes less than one.
+priv const AT_MOST: i32 = 1000
+
+/// `struct msghdr`, and behind it what that points to: `struct iovec`, `struct cmsghdr` with up to four descriptors, and one byte that says which of them there are.
+priv const PARCEL: u64 = 112
+priv const PIECE_AT: u64 = 56
+priv const BESIDE_AT: u64 = 72
+priv const WORD_AT: u64 = 104
+priv const WITH_SHEET: u8 = 1
+priv const WITH_TRAYS: u8 = 2
+
+/// The starter, seen from the browser.
+pub struct Starter {
+    line: Option<Process> = .None
+    /// It has said that its page is there.
+    is_ready: bool = false
+    begun: u32 = 0
+}
+
+/// Starts one, if there is none. Nobody waits for it.
+fn Starter.begin(mut s: Starter, program: str, env: [str]) needs { std.os.Libc, std.sys.ProcSys, Sockets } {
+    if !(std.os.target() is .Linux) || s.line.is_some() || s.begun >= MOST_STARTERS { return }
+    s.begun += 1
+    s.is_ready = false
+    s.line = (try Process.start(program, STARTER, env)).ok()
+}
+
+fn Starter.stop(mut s: Starter) needs { std.os.Libc, std.sys.ProcSys, Sockets } {
+    if move std.mem.replace(mut s.line, .None) is .Some(c) { c.stop() }
+}
+
+/// A new page process, if there is a starter that can make one. `sheet` and `trays`: as for `Process.start`.
+fn Starter.page(mut s: Starter, sheet: i32, trays: i32) -> Option<Process> needs { std.os.Libc, std.sys.ProcSys, Sockets } {
+    if !(std.os.target() is .Linux) { return .None }
+    let line = if s.line is .Some(c) { c.fd } else { -1 }
+    if line < 0 { return .None }
+    if !s.is_ready {
+        let word = hear_number(line, 0) ?? return .None
+        s.is_ready = word == 0
+    }
+    let made: Option<Process> = if s.is_ready { order_page(line, sheet, trays) } else { .None }
+    // It is gone, or what it says next would be the answer to this.
+    if made.is_none() { s.stop() }
+    made
+}
+
+priv fn order_page(line: i32, sheet: i32, trays: i32) -> Option<Process> needs { std.os.Libc, std.sys.ProcSys, Sockets } {
+    let (fd, child_fd) = new_line() catch { std.os.Errno { .. } => return .None }
+    let pipe = std.sys.PipePair { read: -1, write: -1 }
+    let pid = try {
+        let _ = std.sys.ProcSys.pipe(mut pipe)?
+        for end in [pipe.read, pipe.write] { std.sys.close_on_exec(end)? }
+        for end in [fd, pipe.read, pipe.write] { set_nonblocking(end)? }
+        let (fds, word): (Vec<i32>, u8) = ([child_fd, pipe.write], 0)
+        if sheet >= 0 { fds.push(sheet); word |= WITH_SHEET }
+        if trays >= 0 { fds.push(trays); word |= WITH_TRAYS }
+        send_parcel(line, fds, word)?
+        hear_number(line, AT_MOST) ?? -1
+    } catch {
+        std.os.Errno { .. } => -1
+    }
+    std.sys.close_raw(child_fd)
+    if pipe.write >= 0 { std.sys.close_raw(pipe.write) }
+    if pid <= 0 {
+        std.sys.close_raw(fd)
+        if pipe.read >= 0 { std.sys.close_raw(pipe.read) }
+        return .None
+    }
+    .Some(Process { pid, fd, errors: pipe.read, inbox: std.bytes.Bytes.new(), outbox: std.buf.new<u8>(), sent: 0 })
+}
+
+/// The next number from there, -1 if nothing comes any more, and `.None` if there is none in so many milliseconds.
+priv fn hear_number(fd: i32, milliseconds: i32) -> Option<i32> needs { std.os.Libc } {
+    let batch = std.os.poll_batch(fd, std.os.POLLIN)
+    let ready = 0i32
+    while true {
+        ready = std.os.Libc.poll(mut batch, std.ffi.CNfds.from_u64(1), milliseconds) catch { std.os.Errno { code } => if code == std.os.EINTR { continue } else { 0 } }
+        break
+    }
+    if ready <= 0 { return .None }
+    let said = Vec.zeroed_u8(4)
+    let n = std.sys.read_raw(fd, mut said) ?? 0
+    .Some(if n == 4 { std.bytes.load_i32_le(said, 0) } else { -1 })
+}
+
+priv fn say_number(number: i32) -> bool needs { std.os.Libc } {
+    let bytes = std.bytes.Bytes.new()
+    bytes.push_u32_le(number.cast_unsigned())
+    (std.os.Libc.write(0, bytes.view_of()) ?? 0) == 4
+}
+
+/// Writes the structs to `at`, for these descriptors or for as many.
+priv fn lay_out(at: u64, fds: Vec<i32>, word: u8) needs { Pairs } {
+    let beside = 16 + fds.len() * 4
+    let head: Vec<u64> = [0, 0, at + PIECE_AT, 1, at + BESIDE_AT, (beside + 7) / 8 * 8, 0, at + WORD_AT, 1, beside]
+    let bytes = std.bytes.Bytes.new()
+    for x in head { bytes.push_u64_le(x) }
+    // `SOL_SOCKET` and `SCM_RIGHTS`.
+    for x in [1u32, 1] { bytes.push_u32_le(x) }
+    for fd in fds { bytes.push_u32_le(fd.cast_unsigned()) }
+    while bytes.len() < WORD_AT { bytes.push_byte(0) }
+    bytes.push_byte(word)
+    let _ = Pairs.put(at, bytes.view_of(), bytes.len())
+}
+
+priv fn send_parcel(line: i32, fds: Vec<i32>, word: u8) needs { Pairs } fails { std.os.Errno } {
+    let at = Pairs.calloc(1, PARCEL)
+    if at == 0 { fail std.os.Errno { code: std.os.ENOMEM } }
+    defer Pairs.free(at)
+    lay_out(at, fds, word)
+    let no_signal: i32 = 0x4000
+    let _ = Pairs.sendmsg(line, at, no_signal)?
+}
+
+/// What a page gets: its end of the socket, where it writes what goes wrong, and the memory for its pictures and its films if there is any.
+priv struct Parcel {
+    fds: Vec<i32>
+    word: u8
+}
+
+/// The next order, or `.None` once the browser is gone. `at`: room for it.
+priv fn read_parcel(line: i32, at: u64) -> Option<Parcel> needs { Pairs } {
+    lay_out(at, [-1, -1, -1, -1], 0)
+    let n = 0i64
+    while true {
+        n = Pairs.recvmsg(line, at, 0) catch { std.os.Errno { code } => if code == std.os.EINTR { continue } else { 0 } }
+        break
+    }
+    if n < 1 { return .None }
+    let all = Vec.zeroed_u8(PARCEL)
+    let _ = Pairs.get(mut all, at, PARCEL)
+    let (room, size, fds): (u64, u64, Vec<i32>) = (std.bytes.load_u64_le(all, 40), std.bytes.load_u64_le(all, BESIDE_AT), [])
+    if room >= 16 && size >= 16 && size <= 32 { for i in 0..(size - 16) / 4 { fds.push(std.bytes.load_i32_le(all, BESIDE_AT + 16 + i * 4)) } }
+    .Some(Parcel { fds, word: all[WORD_AT] })
+}
+
+/// Whether all came that it speaks of.
+priv fn Parcel.is_whole(o: Parcel) -> bool { o.fds.len() == 2 + (o.word & 1).to_u64() + (o.word >> 1 & 1).to_u64() }
+
+/// Puts them where a page has them, and lets go of what this process had there. Answers whether that worked.
+priv fn Parcel.take_places(o: Parcel) -> bool needs { std.os.Libc } {
+    let (copy, above) = (0i32, 20i32)
+    let far: Vec<i32> = []
+    for fd in o.fds {
+        far.push(std.os.Libc.fcntl(fd, copy, above) catch { std.os.Errno { .. } => return false })
+        std.sys.close_raw(fd)
+    }
+    for fd in 0i32..3 { std.sys.close_raw(fd) }
+    let places: Vec<(i32, i32)> = [(0, far[0]), (1, far[0]), (2, far[1])]
+    if o.word & WITH_SHEET != 0 { places.push((SHEET, far[2])) }
+    if o.word & WITH_TRAYS != 0 { places.push((TRAYS, far[far.len() - 1])) }
+    // The copy gets the first number from there on that is free.
+    for (place, fd) in places { if (std.os.Libc.fcntl(fd, copy, place) ?? -1) != place { return false } }
+    for fd in far { std.sys.close_raw(fd) }
+    true
+}
+
+/// Makes pages until the browser is gone, and is one of them itself wherever this goes on as a copy. Answers the exit status.
+fn start_pages() -> u8 needs { Pairs, Jail, Seatbelt, Win32, Com, Paper, std.Unsafe, std.os.Libc, std.sys.Clock, std.sys.Stdio, std.sys.Poll, std.sys.Process, std.sys.Threads, std.tasks.Tasks } {
+    // What came along without anybody knowing would be in the way of what a page has there.
+    for fd in [SHEET, TRAYS] { if (try std.os.Libc.fcntl(fd, 1, 0)).is_ok() { std.sys.close_raw(fd) } }
+    let blank = new_blank()
+    let (die_with_parent, sigkill) = (1i32, 9u64)
+    let at = Pairs.calloc(1, PARCEL)
+    if at == 0 || (try Jail.prctl(die_with_parent, sigkill, 0, 0, 0)).is_err() || (try leave_no_dump()).is_err() || !say_number(0) { return 1 }
+    while true {
+        let order = read_parcel(0, at) ?? return 0
+        let made = if order.is_whole() { split() catch { std.os.Errno { .. } => -1 } } else { -1 }
+        if made == 0 {
+            if !order.take_places() { return 1 }
+            break
+        }
+        for fd in order.fds { std.sys.close_raw(fd) }
+        if !say_number(made) { return 0 }
+    }
+    Pairs.free(at)
+    page_main("", "", .Some(move blank))
+}
+
+/// Sends a parcel to itself and does what a page does with it. Answers 0 if everything is where it should be, or a number saying what isn't.
+priv fn parcel_probe(has_sheet: bool, has_trays: bool) -> i32 needs { Pairs, Paper, std.os.Libc, std.sys.ProcSys } {
+    // The places of a page are free in the starter, so nothing of this test may lie there.
+    for place in [SHEET, TRAYS] { std.sys.close_raw(place) }
+    for place in [SHEET, TRAYS] { if (Paper.memfd_create(c"t", 1u32) ?? -1) != place { return 9 } }
+    let (ours, theirs) = new_line() catch { std.os.Errno { .. } => return 10 }
+    let (fd, child_fd) = new_line() catch { std.os.Errno { .. } => return 11 }
+    let pipe = std.sys.PipePair { read: -1, write: -1 }
+    if (std.sys.ProcSys.pipe(mut pipe) ?? -1) != 0 { return 12 }
+    // Each of them has another size, so nobody takes one for the other.
+    let (fds, word): (Vec<i32>, u8) = ([child_fd, pipe.write], 0)
+    for (is_there, bit, size) in [(has_sheet, WITH_SHEET, 3u64), (has_trays, WITH_TRAYS, 5)] {
+        if !is_there { continue }
+        let memory = Paper.memfd_create(c"t", 1u32) catch { std.os.Errno { .. } => return 13 }
+        if (std.os.Libc.write(memory, Vec.filled<u8>(size, 7)) ?? 0) != size.to_i64() { return 14 }
+        fds.push(memory)
+        word |= bit
+    }
+    if (try send_parcel(ours, fds, word)).is_err() { return 15 }
+    for place in [SHEET, TRAYS] { std.sys.close_raw(place) }
+    let at = Pairs.calloc(1, PARCEL)
+    let e = read_parcel(theirs, at) ?? return 16
+    if !e.is_whole() || e.fds.any({ x => fds.contains(x) }) { return 17 }
+    for x in fds { std.sys.close_raw(x) }
+    // What looks for its place first lies in the way of others.
+    if !e.take_places() { return 18 }
+    let heard = Vec.zeroed_u8(8)
+    for (place, there, size) in [(SHEET, has_sheet, 3i64), (TRAYS, has_trays, 5)] { if (std.os.Libc.pread(place, mut heard, 0) ?? -1) != (if there { size } else { -1 }) { return 20 + place } }
+    if (std.os.Libc.write(1, "page") ?? 0) != 4 || (std.sys.read_raw(fd, mut heard) ?? 0) != 4 { return 30 }
+    if (std.os.Libc.write(2, "wrong") ?? 0) != 5 || (std.sys.read_raw(pipe.read, mut heard) ?? 0) != 5 { return 31 }
+    if (std.os.Libc.write(fd, "x") ?? 0) != 1 || (std.sys.read_raw(0, mut heard) ?? 0) != 1 { return 32 }
+    std.sys.close_raw(ours)
+    if read_parcel(theirs, at) is .Some(_) { 33 } else { 0 }
+}
+
+test "a page that is a copy has what the browser gave it, each in its place" {
+    if !std.os.linux() { return }
+    provide { Pairs, Paper, std.os.Libc, std.sys.ProcSys, std.test.TrapChild } {
+        for (has_sheet, has_trays) in [(false, false), (true, false), (true, true), (false, true)] {
+            let status = std.r#test.run_child(|| {
+                let code = parcel_probe(has_sheet, has_trays)
+                std.sys.ProcSys._exit(code)
+            })?
+            assert status == 0
+        }
+    }
+}
+
+test "a copy belongs to whoever started the one that made it" {
+    if !std.os.linux() { return }
+    provide { Jail, std.sys.ProcSys, std.test.TrapChild } {
+        let status = std.r#test.run_child(|| {
+            if (std.test.TrapChild.fork() ?? -1) == 0 {
+                let made = split() ?? -1
+                std.sys.ProcSys._exit(if made == 0 { 7 } else if made > 0 { 9 } else { 11 })
+            }
+            let sum = 0i32
+            for _ in 0..2u32 {
+                let status = std.sys.SpawnStatus { value: 0 }
+                let _ = std.sys.ProcSys.wait(-1, mut status, 0) catch { std.os.Errno { .. } => 0 }
+                sum += status.value >> 8
+            }
+            std.sys.ProcSys._exit(sum)
+        })?
+        assert status == 16 << 8
+    }
+}

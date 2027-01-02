@@ -34,18 +34,36 @@ fn be_first_to_go() needs { std.sys.Fs } {
     let _ = try write_file(path, 0, .Some(std.bytes.of_str("${std.num.min(score + 100, 1000)}")))
 }
 
-/// Runs a page until the browser closes the socket. Answers the exit status. `sheet` and `trays`: on Windows the handles of those.
-fn page_main(sheet: str, trays: str) -> u8 needs { Jail, Seatbelt, Win32, Com, Paper, std.Unsafe, std.os.Libc, std.sys.Clock, std.sys.Stdio, std.sys.Poll, std.sys.Process, std.sys.Threads, std.tasks.Tasks } {
+/// A page that nobody has told anything yet, and what its process found out meanwhile: where the heap begins to grow, whether there is much stack, and how many processors.
+struct Blank {
+    p: page.Page
+    heap: u64
+    is_roomy: bool
+    processors: u64
+}
+
+fn new_blank() -> Blank needs { Jail, std.os.Libc } {
+    let heap = begin_heap()
+    let p = page.Page.new()
+    go_on_heap(heap, p.vm.exec)
+    // Not `Tasks.width()`: that is how many threads the browser lets this process have. Locked in, a page may not ask on a Mac.
+    let processors = std.num.min(std.os.cpu_count(), 16)
+    let is_roomy = std.os.target() is .Windows || grow_stack()
+    Blank { p: move p, heap, is_roomy, processors }
+}
+
+/// Runs a page until the browser closes the socket. Answers the exit status. `sheet` and `trays`: on Windows the handles of those. `blank`: the page, if it is there already.
+fn page_main(sheet: str, trays: str, move blank: Option<Blank>) -> u8 needs { Jail, Seatbelt, Win32, Com, Paper, std.Unsafe, std.os.Libc, std.sys.Clock, std.sys.Stdio, std.sys.Poll, std.sys.Process, std.sys.Threads, std.tasks.Tasks } {
     // Where a thread reads what the browser says, it brings it here, and a piece without anything is the bell. On Windows that is always so.
     let door: std.sync.Channel<Vec<u8>> = std.sync.Channel.new(4)
     let pace: std.sync.Channel<Pace> = std.sync.Channel.new(0)
-    let status = page_behind(door, pace, sheet, trays)
+    let status = page_behind(door, pace, sheet, trays, move blank)
     door.release()
     pace.release()
     status
 }
 
-priv fn page_behind(door: std.sync.Channel<Vec<u8>>, pace: std.sync.Channel<Pace>, sheet: str, trays: str) -> u8 needs { Jail, Seatbelt, Win32, Com, Paper, std.Unsafe, std.os.Libc, std.sys.Clock, std.sys.Stdio, std.sys.Poll, std.sys.Process, std.sys.Threads, std.tasks.Tasks } {
+priv fn page_behind(door: std.sync.Channel<Vec<u8>>, pace: std.sync.Channel<Pace>, sheet: str, trays: str, move blank: Option<Blank>) -> u8 needs { Jail, Seatbelt, Win32, Com, Paper, std.Unsafe, std.os.Libc, std.sys.Clock, std.sys.Stdio, std.sys.Poll, std.sys.Process, std.sys.Threads, std.tasks.Tasks } {
     if std.os.target() is .Windows {
         // The browser did it before this process began.
         if (try find_locks()) is .Err(_) {
@@ -57,7 +75,7 @@ priv fn page_behind(door: std.sync.Channel<Vec<u8>>, pace: std.sync.Channel<Pace
         let ringer = Ringer.begin(timer, door)
         scope {
             let task: std.tasks.Task<(), std.tasks.NoError> = fork { keep_pace(pace, door) }
-            status = begin(mut poll, .None, door, pace, if ringer.is_some() { timer } else { 0 }, (std.num.parse_i64(sheet) ?? -1).to_i32(), (std.num.parse_i64(trays) ?? -1).to_i32(), false)
+            status = begin(mut poll, .None, door, pace, if ringer.is_some() { timer } else { 0 }, (std.num.parse_i64(sheet) ?? -1).to_i32(), (std.num.parse_i64(trays) ?? -1).to_i32(), false, move blank)
             pace.close()
             std.tasks.Task.join_ok(move task)
         }
@@ -72,20 +90,17 @@ priv fn page_behind(door: std.sync.Channel<Vec<u8>>, pace: std.sync.Channel<Pace
     let made = try poll.waker(HANDS)
     match move made {
         .Err(_) => 1
-        .Ok(bell) => begin(mut poll, .Some(move bell), door, pace, 0, SHEET, TRAYS, has_trays)
+        .Ok(bell) => begin(mut poll, .Some(move bell), door, pace, 0, SHEET, TRAYS, has_trays, move blank)
     }
 }
 
 /// Makes the page, and locks the process in before that reads anything which somebody else can influence. Answers the exit status.
-priv fn begin(mut poll: std.sys.Poller, move bell: Option<std.sys.Waker>, door: std.sync.Channel<Vec<u8>>, pace: std.sync.Channel<Pace>, timer: u64, sheet: i32, trays: i32, has_trays: bool) -> u8 needs { Jail, Seatbelt, Win32, Com, Paper, std.Unsafe, std.os.Libc, std.sys.Clock, std.sys.Stdio, std.sys.Poll, std.sys.Process, std.sys.Threads, std.tasks.Tasks } {
-    let heap = begin_heap()
-    let p = page.Page.new()
-    go_on_heap(heap, p.vm.exec)
-    // Not `Tasks.width()`: that is how many threads the browser lets this process have. Locked in, a page may not ask on a Mac.
-    let processors = std.num.min(std.os.cpu_count(), 16)
-    let is_roomy = true
+priv fn begin(mut poll: std.sys.Poller, move bell: Option<std.sys.Waker>, door: std.sync.Channel<Vec<u8>>, pace: std.sync.Channel<Pace>, timer: u64, sheet: i32, trays: i32, has_trays: bool, move blank: Option<Blank>) -> u8 needs { Jail, Seatbelt, Win32, Com, Paper, std.Unsafe, std.os.Libc, std.sys.Clock, std.sys.Stdio, std.sys.Poll, std.sys.Process, std.sys.Threads, std.tasks.Tasks } {
+    let Blank { p, heap, is_roomy, processors } = match move blank {
+        .Some(b) => move b
+        .None => new_blank()
+    }
     if !(std.os.target() is .Windows) {
-        is_roomy = grow_stack()
         if (try lock_in(has_trays)) is .Err(e) {
             std.sys.Stdio.eprintln("The page process can't be locked in: error ${e.code}")
             if move bell is .Some(b) { b.release() }

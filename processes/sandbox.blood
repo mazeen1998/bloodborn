@@ -13,6 +13,8 @@ shareable extern service Jail {
     @target(os: "linux")
     fn sbrk(more: i64) -> u64 = "sbrk"
     @target(os: "linux")
+    fn syscall(number: i64, a: u64, b: u64, c: u64, d: u64, e: u64) -> i64 fails { std.os.Errno } = "syscall"
+    @target(os: "linux")
     fn getpagesize() -> i32 = "getpagesize"
     fn memcmp(at: u64, @ptr with: [u8], bytes: u64) -> i32 = "memcmp"
     fn madvise(from: u64, bytes: u64, advice: i32) -> i32 = "madvise"
@@ -390,6 +392,13 @@ fn grow_stack() -> bool needs { Jail } {
     // 16 KB less is the most that macOS gives.
     let (stack, size): (i32, u64) = (3, 64 * 1024 * 1024 - if std.os.macos() { 16384 } else { 0 })
     (try Jail.setrlimit(stack, Limit { soft: size, hard: size })).is_ok()
+}
+
+/// Makes a copy of this process, which goes on from here as well. The copy belongs to whoever started this one: that hears when it ends, and it stays when this one is gone. Only for
+/// a process with a single thread. Answers 0 in the copy, and here its number.
+fn split() -> i32 needs { Jail } fails { std.os.Errno } {
+    let same_parent: u64 = 0x8000
+    Jail.syscall(here(CLONE).to_i64(), same_parent, 0, 0, 0, 0)?.to_i32()
 }
 
 /// Locks this process in, for good. Call it before reading anything a page can influence. `trays`: as for `filter`.
