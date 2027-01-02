@@ -188,7 +188,7 @@ fn start_pages() -> u8 needs { Pairs, Jail, Seatbelt, Win32, Com, Paper, std.Uns
 }
 
 /// Sends a parcel to itself and does what a page does with it. Answers 0 if everything is where it should be, or a number saying what isn't.
-priv fn parcel_probe(has_sheet: bool, has_trays: bool) -> i32 needs { Pairs, Paper, std.os.Libc, std.sys.ProcSys } {
+priv fn parcel_probe(has_sheet: bool, has_trays: bool) -> i32 needs { Sockets, Paper, std.os.Libc, std.sys.ProcSys } {
     // The places of a page are free in the starter, so nothing of this test may lie there.
     for place in [SHEET, TRAYS] { std.sys.close_raw(place) }
     for place in [SHEET, TRAYS] { if (Paper.memfd_create(c"t", 1u32) ?? -1) != place { return 9 } }
@@ -224,7 +224,7 @@ priv fn parcel_probe(has_sheet: bool, has_trays: bool) -> i32 needs { Pairs, Pap
 
 test "a page that is a copy has what the browser gave it, each in its place" {
     if !std.os.linux() { return }
-    provide { Pairs, Paper, std.os.Libc, std.sys.ProcSys, std.test.TrapChild } {
+    provide { Sockets, Paper, std.os.Libc, std.sys.ProcSys, std.test.TrapChild } {
         for (has_sheet, has_trays) in [(false, false), (true, false), (true, true), (false, true)] {
             let status = std.r#test.run_child(|| {
                 let code = parcel_probe(has_sheet, has_trays)
