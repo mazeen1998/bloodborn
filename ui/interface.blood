@@ -137,7 +137,7 @@ svg { display: block; flex: none; fill: none; stroke: currentColor; stroke-width
 .tab { position: relative; display: flex; align-items: center; gap: 8px; flex: 0 1 auto; width: var(--most, 224px); min-width: 38px; height: 31px; padding: 0 6px 0 10px;
     border-radius: var(--corner) var(--corner) 0 0; color: var(--soft); container-type: inline-size; }
 /* On top some letters stay, and the row scrolls once all have got as narrow as that. */
-html:not(.side) #tabs > .tab { min-width: 92px; }
+html:not(.side) #tabs > .tab:not(.leads) { min-width: 96px; }
 .tab:not([aria-selected=true]) + .tab:not([aria-selected=true])::before { content: ''; position: absolute; left: -2px; top: 8px; width: 1px; height: 15px;
     background: var(--press); }
 /* The name of a group of tabs stands before the first of them, and its colour below all of them. Folded away it says how many there are. */

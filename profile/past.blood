@@ -43,6 +43,13 @@ priv struct GroupedTabs { format: u32, list: Vec<GroupedTab> }
 
 fn GroupedTab.now(t: GroupedTab) -> PastTab { PastTab { visits: t.visits.clone(), at: t.at, was_open: t.was_open, was_shown: t.was_shown, home: t.home.clone(), space: t.space, from: t.from.clone(), row: t.row, part: t.part, group: t.group } }
 
+/// As upstream 0.10.0 wrote it.
+@derive(bind.Pack)
+priv struct FifthTab { visits: Vec<(str, str, f32)>, at: u64, was_open: bool = false, was_shown: bool = false, home: str = "", space: u32 = 0, from: Vec<net.Initiator> = [], row: u32 = 0, part: u32 = PART, icon: str = "", window: str = "" }
+
+@derive(bind.Pack)
+priv struct FifthTabs { format: u32, list: Vec<FifthTab> }
+
 /// As upstream 0.9.1 wrote it.
 @derive(bind.Pack)
 priv struct FourthTab { visits: Vec<(str, str, f32)>, at: u64, was_open: bool = false, was_shown: bool = false, home: str = "", space: u32 = 0, from: Vec<net.Initiator> = [], row: u32 = 0, part: u32 = PART }
@@ -77,6 +84,7 @@ priv struct FirstTabs { format: u32, list: Vec<FirstTab> }
 priv fn past_in(data: [u8]) -> Option<Vec<PastTab>> {
     if (try unpack<PastTabs>(data)) is .Ok(x) && x.format == PAST_FORMAT { return .Some(x.list.clone()) }
     if (try unpack<GroupedTabs>(data)) is .Ok(x) && x.format == 1001 { return .Some([t.now() for t in x.list]) }
+    if (try unpack<FifthTabs>(data)) is .Ok(x) && x.format == 5 { return .Some([PastTab { visits: t.visits.clone(), at: t.at, was_open: t.was_open, was_shown: t.was_shown, home: t.home.clone(), space: t.space, from: t.from.clone(), row: t.row, part: t.part, icon: t.icon.clone(), window: t.window.clone() } for t in x.list]) }
     if (try unpack<FourthTabs>(data)) is .Ok(x) && x.format == 4 { return .Some([PastTab { visits: t.visits.clone(), at: t.at, was_open: t.was_open, was_shown: t.was_shown, home: t.home.clone(), space: t.space, from: t.from.clone(), row: t.row, part: t.part } for t in x.list]) }
     if (try unpack<ThirdTabs>(data)) is .Ok(x) && (x.format == 3 || x.format == 2) { return .Some([PastTab { visits: t.visits.clone(), at: t.at, was_open: t.was_open, was_shown: t.was_shown, home: t.home.clone(), space: t.space, row: t.row, part: t.part } for t in x.list]) }
     if (try unpack<SecondTabs>(data)) is .Ok(x) && x.format == 2 { return .Some([PastTab { visits: t.visits.clone(), at: t.at, was_open: t.was_open, was_shown: t.was_shown, home: t.home.clone(), space: t.space } for t in x.list]) }
