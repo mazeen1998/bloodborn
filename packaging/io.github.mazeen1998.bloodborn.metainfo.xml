@@ -22,9 +22,8 @@
     <category>Network</category>
     <category>WebBrowser</category>
   </categories>
-  <releases>
-    <release version="0.1.3" date="2027-01-01"/>
-  </releases>
+  <!-- tools/pack.py puts this version in there. -->
+  <releases/>
   <branding>
     <color type="primary" scheme_preference="light">#f4f1ee</color>
     <color type="primary" scheme_preference="dark">#0e0e0e</color>

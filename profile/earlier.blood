@@ -15,13 +15,23 @@ struct Earlier {
 @derive(bind.Pack)
 priv struct AllEarlier { format: u32, list: Vec<Earlier> }
 
-priv const EARLIER_FORMAT: u32 = 1
+/// Another one when `PastTab` changes: `PAST_FORMAT`.
+priv const EARLIER_FORMAT: u32 = 2
+
+/// Up to 0.1.3.
+@derive(bind.Pack)
+priv struct FirstEarlier { when: i64, tabs: Vec<GroupedTab>, groups: Vec<(u32, str, str)> }
+
+@derive(bind.Pack)
+priv struct AllFirstEarlier { format: u32, list: Vec<FirstEarlier> }
 const MOST_EARLIER: u64 = 12
 
 priv fn earlier_in(data: [u8]) -> Option<Vec<Earlier>> {
-    let x = (try unpack<AllEarlier>(data)).ok() ?? return .None
-    if x.format != EARLIER_FORMAT { return .None }
-    .Some([Earlier { when: e.when, tabs: [p.clone() for p in e.tabs if p.at < p.visits.len() || p.visits.is_empty()], groups: e.groups.clone() } for e in x.list])
+    let all: Vec<Earlier> = if (try unpack<AllEarlier>(data)) is .Ok(x) && x.format == EARLIER_FORMAT { x.list.clone() }
+        else if (try unpack<AllFirstEarlier>(data)) is .Ok(x) && x.format == 1 { [Earlier { when: e.when, tabs: [t.now() for t in e.tabs], groups: e.groups.clone() } for e in x.list] }
+        else { return .None }
+    for e in mut all { e.tabs.retain({ p => p.at < p.visits.len() || p.visits.is_empty() }) }
+    .Some(all)
 }
 
 /// The page that each of them showed.

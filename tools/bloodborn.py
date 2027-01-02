@@ -142,7 +142,6 @@ def ours():
             t = once(t, old, old.replace('bin/hemo', 'bin/bloodborn'), 'tools/pack.py')
         return t
     edit('tools/pack.py', pack)
-    edit('packaging/io.github.mazeen1998.bloodborn.metainfo.xml', lambda t: re.sub(r'  <releases>.*?</releases>', f'  <releases>\n    <release version="{VERSION}" date="2027-01-01"/>\n  </releases>', t, flags=re.S))
     # Its pictures show Hemoglobin.
     edit('docs/plugins.md', lambda t: re.sub(r'<picture>.*?</picture>\n\n?', '', t, flags=re.S))
 

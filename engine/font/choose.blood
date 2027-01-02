@@ -13,8 +13,8 @@ pub struct Source {
     /// As in `Query`.
     priv stretches: (u16, u16) = AS_DRAWN
     priv italic: bool
-    /// The characters it is for; empty means all. A font wanted for a character has that one here, and as in
-    /// `WantKind.Character` the language.
+    /// The characters it is for; empty means all. A font wanted for a character has that one here, then those that the system has it for as well if it said so, and
+    /// as in `WantKind.Character` the language.
     priv ranges: Vec<(u32, u32)>
     priv language: u32 = 0
     /// It was wanted for a sign by itself: without colours where that is a picture, and whatever letters there are for `Fonts.alone`.
@@ -88,7 +88,7 @@ pub struct Face {
 pub struct Look {
     priv font: u32
     /// On the axes of a variable font: the weight, whether it is italic, and the size it is made for in
-    /// quarters of a pixel. 0 where the font has no such axis. The built-in font has a weight too.
+    /// 64ths of a pixel. 0 where the font has no such axis. The built-in font has a weight too.
     priv weight: u16
     priv stretch: u16 = 0
     priv tilted: bool
@@ -112,6 +112,9 @@ pub struct Look {
     priv exact: bool = false
     /// It stands in for a font that is on its way, and isn't painted: `Fonts.is_unseen`.
     priv unseen: bool = false
+    /// Its letters are as wide as whole pixels of the screen. That is so in Chrome on Linux with a font of pictures that the page names, as Tailwind's lists do,
+    /// and not with the same one where nobody does.
+    priv whole: bool = false
 }
 
 /// What a query comes down to: the faces to try, in order.
@@ -128,6 +131,8 @@ pub struct Stack {
     priv lines: Option<(u32, bool)> = .None
     /// What its font does around spaces.
     priv spaces: Option<Spaces>
+    /// How wide its rules make one that stands alone, in the units of the font, where there are any for spaces.
+    priv alone: Option<f32> = .None
     /// `Fonts.metrics` for these sizes, and `Fonts.grid` and `Fonts.fine`.
     priv metrics: Vec<(f32, (f32, bool), Metrics)> = []
     /// Something that is shown goes by it, and not only the question which fonts to ask for.
@@ -182,6 +187,8 @@ priv const NO_FACE: u32 = 0xFFFF_FFFF
 const MOST_STRAYS: u64 = 2000
 /// No page needs more, and each costs memory. After this many, one of the same font has to do.
 priv const MAX_FACES: u64 = 1000
+/// After this many, those of close weights and sizes share one: a headline that grows needs another with every picture.
+priv const MANY_FACES: u64 = 500
 
 /// The number for a `font-family` list. Equal lists share one.
 pub fn Fonts.family_list(mut f: Fonts, names: [str]) -> u32 {
@@ -360,9 +367,10 @@ pub fn Fonts.take_in(mut f: Fonts, own: Fonts, read: Vec<str> -> Option<Vec<u8>>
 
 pub fn Fonts.state(f: Fonts, id: u32) -> State { if f.place_of(id) is .Some(i) { f.sources[i].state } else { .Missing } }
 
-/// Brings a wanted file, or nothing when it couldn't be had.
-pub fn Fonts.loaded(mut f: Fonts, number: u32, move data: Vec<u8>, lacks: Option<u32> = .None) {
+/// Brings a wanted file, or nothing when it couldn't be had. `also`: `page.In.Font.also`.
+pub fn Fonts.loaded(mut f: Fonts, number: u32, move data: Vec<u8>, lacks: Option<u32> = .None, also: Vec<u32> = []) {
     let id = f.place_of(number) ?? return
+    for x in also { f.sources[id].ranges.push((x, x)) }
     if f.sources[id].state != .Asked || f.takes(number, move data, f.now, lacks) { return }
     for i in f.waiting_with(id) {
         f.sources[i].state = .Missing
@@ -560,9 +568,10 @@ priv fn lean_distance(leans: (i16, i16), wanted: i16) -> u32 {
     far.to_u32()
 }
 
-/// All that together: how wide it is counts most, and its weight least. Of two that are equally near, the file for one weight
-/// comes before one for many, as in Chrome in nearly all cases, whatever the order of the rules.
-priv fn Source.far_from(s: Source, q: Query) -> u64 {
+/// All that together: how wide it is counts most, and its weight least. Of two that are equally near, the file for one weight comes before one for many, whatever the
+/// order of the rules, but not one for 200 or 300, nor before a file for 300 to 900 or 400 to 700. Chrome does so in nearly all cases: tmp/lang/frames/fw3.js.
+/// Among `many` files one that is for several widths as well comes last, most often: site/px-facewide.html.
+priv fn Source.far_from(s: Source, q: Query, many: bool) -> u64 {
     let own: (u16, u16) = if s.stretches == AS_DRAWN { (400, 400) } else { s.stretches }
     let (lo, hi, w) = (own.0.to_u32(), own.1.to_u32(), q.stretch.to_u32())
     let far: u32 = if w >= lo && w <= hi { 0 }
@@ -571,7 +580,14 @@ priv fn Source.far_from(s: Source, q: Query) -> u64 {
     else { 2000 + w - hi }
     let lean = lean_distance(s.fitting.leans ?? if s.italic { (ITALIC, ITALIC) } else { (0, 0) }, q.angle())
     let (light, heavy) = s.span()
-    ((far.to_u64() * 10_000 + lean.to_u64()) * 10_000 + distance((light, heavy), false, q.weight, false).to_u64()) * 1000 + std.num.min(heavy - light, 999).to_u64()
+    let after: u16 = if many && lo != hi { 1999 } else {
+        match (light, heavy) {
+            (300, 900) | (400, 700) => 0
+            (200, 200) | (300, 300) => 1001
+            _ => 1 + std.num.min(heavy - light, 999)
+        }
+    }
+    ((far.to_u64() * 10_000 + lean.to_u64()) * 10_000 + distance((light, heavy), false, q.weight, false).to_u64()) * 2000 + after.to_u64()
 }
 
 priv fn Source.span(s: Source) -> (u16, u16) { if s.weights.1 == 0 { (400, 400) } else { s.weights } }
@@ -581,8 +597,8 @@ priv fn Source.span(s: Source) -> (u16, u16) { if s.weights.1 == 0 { (400, 400) 
 pub fn Fonts.stack(mut f: Fonts, q: Query, size: f32) -> u64 {
     let n = f.stack_for(q, 0)
     if !f.stacks[n].minds_size { return n }
-    // Fonts look different every quarter of a pixel, and small capitals with each size on the screen.
-    let steps = if q.caps != 0 { letter_size(size, f.grid) * 64.0 } else { (size * 4.0 + 0.5).floor() * 16.0 }
+    // Small capitals go by the size on the screen.
+    let steps = if q.caps != 0 { letter_size(size, f.grid) * 64.0 } else { (size * 64.0).round() }
     f.stack_for(q, steps.max(16.0).min(64000.0).to_u16())
 }
 
@@ -609,7 +625,7 @@ priv fn Fonts.stack_for(mut f: Fonts, q: Query, size: u16) -> u64 {
 /// The size of its text as `Look` has it.
 fn Fonts.look_size(f: Fonts, stack: u64) -> u16 {
     let s: view Stack = f.stacks[stack]
-    (s.size.to_f32() / if s.query.caps != 0 { f.grid } else { 1.0 } / 16.0 + 0.5).min(4000.0).to_u16()
+    (s.size.to_f32() / if s.query.caps != 0 { f.grid } else { 1.0 } + 0.5).min(64000.0).to_u16()
 }
 
 /// Works out the faces to try for a query: those of its families in order, then of the default ones.
@@ -650,16 +666,18 @@ priv fn Fonts.resolve(mut f: Fonts, stack: u64) {
     f.stacks[stack].space = .None
     f.stacks[stack].lines = .None
     f.stacks[stack].spaces = .None
+    f.stacks[stack].alone = .None
     f.stacks[stack].metrics.clear()
 }
 
 priv fn Fonts.pick_family(mut f: Fonts, name: u32, q: Query, size: u16, mut picks: Vec<Pick>) {
     // Pages declare hundreds, for letters that most of them never show.
     let own = [i for i in 0..f.sources.len() if f.sources[i].family == name]
+    let many = own.len() > 7
     // `@font-face` hides the system fonts of that name, unless the closest one that it declares can't be had.
     let closest = std.u64.MAX
-    for i in own { if f.sources[i].declared { closest = std.num.min(closest, f.sources[i].far_from(q)) } }
-    let declared = own.any({ i => f.sources[i].declared && f.sources[i].state != .Missing && f.sources[i].far_from(q) == closest })
+    for i in own { if f.sources[i].declared { closest = std.num.min(closest, f.sources[i].far_from(q, many)) } }
+    let declared = own.any({ i => f.sources[i].declared && f.sources[i].state != .Missing && f.sources[i].far_from(q, many) == closest })
     let exact = own.any({ i => !f.sources[i].declared && f.sources[i].weights == (q.weight, q.weight) && f.sources[i].italic == q.italic })
     if !declared && !exact {
         own.push(f.sources.len())
@@ -672,7 +690,7 @@ priv fn Fonts.pick_family(mut f: Fonts, name: u32, q: Query, size: u16, mut pick
     for i in own {
         let s = f.sources[i]
         if s.declared != declared || s.state == .Missing { continue }
-        let far = s.far_from(q)
+        let far = s.far_from(q, many)
         least = std.num.min(least, far)
         if s.state is .Here(_) && !s.is_late { nearest_here = std.num.min(nearest_here, far) }
     }
@@ -681,16 +699,16 @@ priv fn Fonts.pick_family(mut f: Fonts, name: u32, q: Query, size: u16, mut pick
     for wanted in [least, nearest_here] {
         for id in ids {
             let state = f.sources[id].state
-            if f.sources[id].far_from(q) != wanted { continue }
-            let face = if state is .Here(n) && !f.sources[id].is_late { f.face_for(n, id, q, size) } else { NO_FACE }
+            if f.sources[id].far_from(q, many) != wanted { continue }
+            let face = if state is .Here(n) && !f.sources[id].is_late { f.face_for(n, id, q, size, !declared) } else { NO_FACE }
             picks.push(Pick { source: id.to_u32(), face, stand_in: wanted != least })
         }
         if least == nearest_here || declared { break }
     }
 }
 
-/// The face that shows a font as a query wants it, given the source it came from.
-fn Fonts.face_for(mut f: Fonts, font: u32, source: u64, q: Query, size: u16) -> u32 {
+/// The face that shows a font as a query wants it, given the source it came from. `named`: the page names this font of the system.
+fn Fonts.face_for(mut f: Fonts, font: u32, source: u64, q: Query, size: u16, named: bool = false) -> u32 {
     let own = f.sources[source].fitting.clone()
     // What a page says of the axes is for its own fonts there.
     let is_placed = !f.sources[source].declared && !own.axes.is_empty()
@@ -727,14 +745,22 @@ fn Fonts.face_for(mut f: Fonts, font: u32, source: u64, q: Query, size: u16) -> 
         look.adjust = if share.is_finite() { share.min(1000.0) } else { 1.0 }
         look.scale = look.adjust
     }
-    if x.axis("opsz") is .Some(_) && q.without & NO_OPTICAL == 0 { look.size = (size.to_f32() * look.adjust * 1000.0 / q.zoom.to_f32().max(1.0) + 0.5).min(4000.0).to_u16() }
+    // One that only helps out with a sign is asked without a size, and stays as it is drawn.
+    if x.axis("opsz") is .Some(axis) && size != 0 && q.without & NO_OPTICAL == 0 {
+        look.size = (x.on_axis(axis, .Some(size.to_f32() / 64.0 * look.adjust * 1000.0 / q.zoom.to_f32().max(1.0))) * 64.0).round().max(1.0).min(64000.0).to_u16()
+    }
     look.exact = q.without & EXACT != 0
+    look.whole = named && std.os.linux() && x.colors == .Strikes
     if q.palette != 0 && x.colors == .Layers { look.paints = f.paints_for(q.palette, f.sources[source].family, font) }
     f.face_number(look)
 }
 
 fn Fonts.face_number(mut f: Fonts, look: Look) -> u32 {
     if f.faces.find_index({ x => x.look == look }) is .Some(i) { return i.to_u32() }
+    if f.faces.len() >= MANY_FACES {
+        let close = Look { weight: (look.weight + 5) / 10 * 10, size: (look.size + 8) / 16 * 16, ..look }
+        if close != look { return f.face_number(close) }
+    }
     if f.faces.len() >= MAX_FACES { if f.faces.find_index({ x => x.look.font == look.font }) is .Some(i) { return i.to_u32() } }
     f.faces.push(f.fonts[look.font].face(look, known_list(f.settings, look.axes)))
     (f.faces.len() - 1).to_u32()
@@ -745,6 +771,8 @@ fn Fonts.face_number(mut f: Fonts, look: Look) -> u32 {
 pub enum Need {
     /// To show a letter.
     Letter
+    /// To show a sign without colours. Fonts with them have no say in that.
+    Plain
     /// To know how high lines are, see `face_for_lines`.
     Lines
     /// To work out a style, which maybe nothing that shows has. No font of the page comes for that alone.
@@ -771,6 +799,7 @@ priv fn Fonts.look_for(mut f: Fonts, stack: u64, c: u32, need: Need) -> (u32, u3
         if (p.stand_in && !waiting) || !is_for { continue }
         if p.face != NO_FACE {
             let n = f.faces[p.face].look.font
+            if need == .Plain && f.fonts[n].colors != .None { continue }
             let g = f.fonts[n].glyph(c)
             if g != 0 || !f.made_of(n, c).is_empty() {
                 f.stacks[stack].needs(i)
@@ -811,10 +840,13 @@ priv fn Fonts.look_for(mut f: Fonts, stack: u64, c: u32, need: Need) -> (u32, u3
         // The first one that was found for characters like this is the best for them. One that came for a rare sign, or that other text on the
         // page is in, may have all of them, too, and serves until then.
         let s: view Source = f.sources[i]
-        let is_akin = s.family == NO_NAME && (if alone { s.plain && s.ranges[0].0 == c } else { goes_with(c, s.ranges[0].0) && !(s.plain && is_shared(s.ranges[0].0)) }) && (s.language == language || f.fonts[n].knows(language))
+        let is_akin = s.family == NO_NAME && (if alone { s.plain && s.ranges[0].0 == c } else { s.serves(c) && !(s.plain && is_shared(s.ranges[0].0)) }) && (s.language == language || f.fonts[n].knows(language))
         if is_akin { far = 0 } else if s.family == NO_NAME { far += 50_000 }
         // A sign that isn't meant as a picture only is one if no other font has it.
-        if f.fonts[n].colors != .None { far += 100_000 }
+        if f.fonts[n].colors != .None {
+            if need == .Plain { continue }
+            far += 100_000
+        }
         if far >= least { continue }
         let g = f.fonts[n].glyph(c)
         if g != 0 {
@@ -825,7 +857,7 @@ priv fn Fonts.look_for(mut f: Fonts, stack: u64, c: u32, need: Need) -> (u32, u3
     }
     let (source, font, glyph) = found
     // For a plain sign a font with colours is only second best. For a picture no other is better, and asking in vain would use up the questions for others.
-    if (glyph == 0 || is_borrowed || f.fonts[font].colors != .None && look_of(c, [], q.emoji) is PLAIN | AS_FOUND) && !waiting { f.want_character(c, q, alone) }
+    if (glyph == 0 || is_borrowed || f.fonts[font].colors != .None && look_of(c, [], q.emoji) is PLAIN | AS_FOUND) && !waiting { f.want_character(c, q, alone || need == .Plain && is_picture(c)) }
     if glyph != 0 { return (f.face_for(font, source, q, f.look_size(stack)), glyph, unseen) }
     // Where no font has the wide space, or none yet, a plain one has its width: `Font.blank`.
     if c == WIDE_SPACE { return f.look_for(stack, ' ', need) }
@@ -965,9 +997,20 @@ pub fn Fonts.ask_again(mut f: Fonts) {
     f.want_letters_again()
 }
 
+/// The system has another font by this name now. Text that shows it asks for that.
+pub fn Fonts.ask_anew(mut f: Fonts, name: str) {
+    let (family, is_there) = (f.name_number(name), false)
+    for s in mut f.sources {
+        if s.declared || s.family != family || s.state == .Asked { continue }
+        s.state = .New
+        is_there = true
+    }
+    if is_there { f.changed() }
+}
+
 /// Remembers that `c` depends on a source; one character of those that a font has together is enough.
 fn Fonts.wait(mut f: Fonts, stack: u64, source: u32, c: u32, need: Need = .Letter) {
-    let group = match need { .Letter => neighbours(c), .Lines => std.u32.MAX, .Style => std.u32.MAX - 1 }
+    let group = match need { .Letter | .Plain => neighbours(c), .Lines => std.u32.MAX, .Style => std.u32.MAX - 1 }
     f.waits.insert((stack.to_u32(), source, group), (c, need))
 }
 
@@ -976,7 +1019,7 @@ fn Fonts.wait(mut f: Fonts, stack: u64, source: u32, c: u32, need: Need = .Lette
 pub fn neighbours(c: u32) -> u32 { if c < 0x80 { 0 } else if c < 0x2E80 || c >= 0xA4D0 && c < 0xAC00 { c } else { c >> 12 } }
 
 /// Asks for a system font that has a character no font here has, one by one for a script, since one font may not have all of it. Three
-/// questions in vain are enough. As in Chrome it is a regular one, which bold and italic text changes itself.
+/// questions in vain are enough, and sixteen for signs, as those don't belong together. As in Chrome it is a regular one, which bold and italic text changes itself.
 fn Fonts.want_character(mut f: Fonts, c: u32, q: Query, plain: bool = false) {
     let group = script_group(c)
     if group == NO_SCRIPT { return }
@@ -988,12 +1031,16 @@ fn Fonts.want_character(mut f: Fonts, c: u32, q: Query, plain: bool = false) {
         is_first = false
         if !(s.state is .Here(n) && f.fonts[n].colors == .None && f.fonts[n].glyph(s.ranges[0].0) != 0) { in_vain += 1 }
     }
-    if in_vain >= 3 { return }
+    // From U+2C00 to U+2DFF there are letters, such as Glagolitic and Tifinagh.
+    if in_vain >= if c >= 0x2070 && c < 0x2C00 || c >= 0x2E00 && c < 0x2E80 { 16 } else { 3 } { return }
     // The best font for Han has this one. Else it would depend on which sign a page shows first what the others look like.
     let c = if is_first && group == HAN && !plain { '中' } else { c }
     f.sources.push(Source { family: NO_NAME, weights: (400, 400), italic: false, ranges: [(c, c)], language, plain, declared: false, urls: [], state: .New })
     f.ask_source((f.sources.len() - 1).to_u32())
 }
+
+/// Whether a font that was wanted for a character is the one for `c`, too. Each block of signs has some from several fonts.
+priv fn Source.serves(s: Source, c: u32) -> bool { goes_with(c, s.ranges[0].0) && (s.ranges.len() == 1 || script_group(c) < 6 || c is 0x964 | 0x965 || within(s.ranges, c)) }
 
 /// Signs of Chinese and Japanese texts that belong to no script, such as 、 「 and ・.
 fn is_shared(c: u32) -> bool { c > 0x3000 && c < 0x3040 && !(c is 0x3005 | 0x3007) && !(c >= 0x3021 && c < 0x3030) || c == 0x30FB }

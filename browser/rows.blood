@@ -1,6 +1,6 @@
-/// Pages beside each other: two to four tabs of a window are one row. When one of them shows, all of them do, from the left to the right, each with its
-/// part of the width. One has the keyboard, `Front.active`. Each is a tab like any other, with a process, a history and locks of its own. In a narrow window there
-/// are no rows, and only that one shows. Upstream has them only with the tabs at the side.
+/// Pages beside each other: two to four tabs of a window are one row, at the side as well as above the page. When one of them shows, all of them do, from the left to
+/// the right, each with its part of the width. One has the keyboard, `Front.active`. Each is a tab like any other, with a process, a history and locks of its own.
+/// In a narrow window only that one shows.
 namespace hemo
 
 const MOST_BESIDE: u64 = 4
@@ -143,6 +143,8 @@ fn Browser.tell_tab(mut b: Browser, id: u32, shown: bool) needs { Machine } {
             b.pages[i].pack_at = now + PACKED_AFTER
         }
     }
+    // One that closes has heard that it goes, which is the end of its showing, too. It would fire no `visibilitychange` otherwise.
+    if b.page(b.tabs[t].live) is .Some(i) && b.pages[i].role is .Leaving { return }
     for i in b.pages_in(t) { b.pages[i].send(.Shown(shown)) }
     if !shown && b.page(b.tabs[t].live) is .Some(i) && b.pages[i].is_open { b.pages[i].send(.Focused(false)) }
 }

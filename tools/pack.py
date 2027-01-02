@@ -35,13 +35,13 @@ SHA256 = {'x86_64': '2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47e
 OLDEST = {'x86_64': (b'GLIBC_2.2.5\0', 0x09691A75), 'aarch64': (b'GLIBC_2.17\0', 0x06969197)}.get(CPU)
 # What tools/train.py found out about the program, so that clang can put what runs all the time together. An older clang than this can't read it, and Apple counts its own.
 CLANG = 17 if MAC else 20
-PROFILE = 'https://github.com/G-man3207/Hemoglobin/releases/download/profile-21/'
+PROFILE = 'https://github.com/G-man3207/Hemoglobin/releases/download/profile-22/'
 PROFILES = {
-    'hemo-linux-x86_64.profdata.xz': '67949db4de100f6f827fb5f8a19ad8bc8ccff87bf5498c47241d31d69dde0eb1',
-    'hemo-linux-x86_64.order.xz': '9c127b953e0e7e7a2f4ffd00bcb90c33f517e20e4e163829d2ec0951a115ef90',
-    'hemo-linux-aarch64.profdata.xz': '70907e11f2f6881ead63d22b1f5f549961008ae00664a7a7edd2c674707e4c25',
-    'hemo-linux-aarch64.order.xz': 'd756164620a1b94821393d231d2da31a98f8e5468e6f71b7733c18f126b926f0',
-    'hemo-darwin-arm64.profdata.xz': '52e8dbfa40930b276553c0eeb81d3cbd42c4e4991d13d38f6ddc64a10c748e7c',
+    'hemo-linux-x86_64.profdata.xz': '20d423c6210e30e301e04fb99e675421bd59c0a0b29c00d8864c1611389105a0',
+    'hemo-linux-x86_64.order.xz': 'b22e1e2fdd2f24bd603881d55626c96bece421a9a982d824200e49c5b31019d4',
+    'hemo-linux-aarch64.profdata.xz': '034fcdbab0ab15bc2846ff24998c9c0ee7baf9d54f3ec83d6e51e8a355ca044c',
+    'hemo-linux-aarch64.order.xz': 'e8d2008762a8cbcc4b772540859f74d4cf751e5d5fa3b18e273de33f031955ef',
+    'hemo-darwin-arm64.profdata.xz': '32108fe4602084cb03c069987e388bd791663e3428f8721141f3cbe5b41ef242',
 }
 HERE = pathlib.Path(__file__).resolve().parent.parent
 SHARE = pathlib.Path('usr/share')
@@ -360,9 +360,13 @@ def fill(app, hemo):
         put(SHARE / f'icons/hicolor/{size}x{size}/apps/bloodborn.png', drawn(hemo, size))
     for path, name in [
         ('icons/hicolor/scalable/apps/bloodborn.svg', 'brand/icon.svg'), ('applications/bloodborn.desktop', 'packaging/bloodborn.desktop'),
-        ('metainfo/io.github.mazeen1998.bloodborn.metainfo.xml', 'packaging/io.github.mazeen1998.bloodborn.metainfo.xml'),
     ]:
         put(SHARE / path, (HERE / name).read_bytes())
+    # Software centres say from this which version it is, and of which day.
+    version = re.search(r'VERSION: str = "(.+)"', (HERE / 'browser/browser.blood').read_text(encoding='utf-8'))[1]
+    day = subprocess.run(['git', 'log', '-1', '--format=%cs'], cwd=HERE, check=True, capture_output=True, text=True).stdout.strip()
+    about = (HERE / 'packaging/io.github.mazeen1998.bloodborn.metainfo.xml').read_text(encoding='utf-8')
+    put(SHARE / 'metainfo/io.github.mazeen1998.bloodborn.metainfo.xml', about.replace('<releases/>', f'<releases><release version="{version}" date="{day}"/></releases>').encode())
     # What the runtime starts, and what file managers and launchers look for.
     (app / 'AppRun').symlink_to('usr/bin/bloodborn')
     (app / 'bloodborn.desktop').symlink_to(SHARE / 'applications/bloodborn.desktop')
@@ -373,7 +377,7 @@ def fill(app, hemo):
 def main():
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     options.add_argument('folder', nargs='?', default='.')
-    options.add_argument('--arm', action='store_true', help='the program for Windows on ARM; that for x86-64 lies in FOLDER already')
+    options.add_argument('--arm', action='store_true', help='the program for Windows on ARM: FOLDER gets hemo.exe alone, and where that runs, the same again packs it')
     options.add_argument('--without-profile', action='store_true', help='a slower program, for a trial where the profile or a clang for it is missing')
     asked = options.parse_args()
     if asked.without_profile:
@@ -389,12 +393,15 @@ def main():
         return
     if WINDOWS:
         cpu = 'aarch64' if asked.arm else 'x86_64'
-        archive = out / f'bloodborn-windows-{cpu}.zip'
+        archive, bare = out / f'bloodborn-windows-{cpu}.zip', out / 'hemo.exe'
+        if asked.arm and not bare.exists():
+            with tempfile.TemporaryDirectory() as folder:
+                shutil.copy(built(pathlib.Path(folder), cpu), bare)
+            return
         with tempfile.TemporaryDirectory() as folder, zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as packed:
-            # What is for ARM doesn't run here, so the other one draws its icon.
-            other = zipfile.ZipFile(out / 'bloodborn-windows-x86_64.zip').extract('hemo.exe', pathlib.Path(folder, 'x86_64')) if asked.arm else None
-            hemo = built(pathlib.Path(folder), cpu)
-            dress(hemo, other or hemo)
+            # It draws its own icon, so what is for ARM is packed on such a computer.
+            hemo = pathlib.Path(shutil.move(bare, folder)) if asked.arm else built(pathlib.Path(folder), cpu)
+            dress(hemo, hemo)
             for file in hemo, HERE / 'packaging/remove.ps1', *(HERE / name for _, name in LICENCES):
                 packed.writestr(zipfile.ZipInfo(file.name), file.read_bytes(), zipfile.ZIP_DEFLATED, 9)
         print(f'{archive}: {archive.stat().st_size / 1e6:.1f} MB')

@@ -74,7 +74,7 @@ priv fn Browser.put_in_order(mut b: Browser, order: Vec<u64>) {
 }
 
 /// Those of a group stand together, where its first one is, and those of a row are in the same group. `sort_tabs` calls it before all else.
-fn Browser.tie_groups(mut b: Browser) {
+fn Browser.tie_groups(mut b: Browser, moved: u32 = 0) {
     if !b.tabs.any({ t => t.group != 0 }) { return }
     for i in 0..b.tabs.len() {
         let g = b.tabs[i].group
@@ -83,7 +83,7 @@ fn Browser.tie_groups(mut b: Browser) {
     for i in 0..b.tabs.len() {
         let (row, window) = (b.tabs[i].row, b.tabs[i].window)
         if row == 0 || !b.may_group(i) { continue }
-        let first = b.tabs.find_index({ t => t.row == row && t.window == window }) ?? i
+        let first = b.tabs.find_index({ t => t.id == moved && t.row == row && t.window == window }) ?? b.tabs.find_index({ t => t.row == row && t.window == window }) ?? i
         let g = b.tabs[first].group
         b.tabs[i].group = g
     }
@@ -113,7 +113,7 @@ pub fn Browser.place_tab(mut b: Browser, id: u32, to: u64, group: u32) needs { M
     b.move_tab(id, to)
     let t = b.tab(id) ?? return
     let (window, space) = (b.tabs[t].window, b.tabs[t].space)
-    if b.may_group(t) && (group == 0 || b.groups.any({ g => g.id == group }) && !b.tabs.any({ x => x.group == group && (x.window != window || x.space != space) })) { b.tabs[t].group = group }
+    if b.may_group(t) && (group == 0 || b.groups.any({ g => g.id == group }) && !b.tabs.any({ x => x.group == group && (x.window != window || x.space != space) })) { for i in b.row_with(t) { b.tabs[i].group = group } }
     b.groups_changed()
 }
 

@@ -53,6 +53,14 @@ pub struct Near {
     pub easel: u64 = 0
     pub painters: u64 = 1
     pub wants_painters: bool = false
+    /// The way to a graphics card, or 0: `gl.new_door`. Whether WebGL asked for one, and whether there is one now, for whoever makes that way: `In.Easel`.
+    pub card: u64 = 0
+    pub asked_card: bool = false
+    pub has_easel: bool = false
+    /// The last number that such a way had: `gl.drop_door`.
+    pub last_job: u64 = 0
+    /// Nobody needs it for a while.
+    pub leaves_card: bool = false
     pub packed: Vec<Packed> = []
     /// Pictures whose files another thread shall read.
     pub sleepers: Vec<Sleeper> = []
@@ -394,7 +402,10 @@ pub fn Page.near_frame(mut p: Page, n: dom.NodeId, looks: bool = false) -> Optio
     let sandbox = both_allow(p.sandbox_of(n), p.opening.sandbox)
     let id = child ?? p.take_id()
     let (realm, _) = p.make_empty(id, false, p.view_in(n), p.dom.attr_or_empty(n, "name"), sandbox)?
-    if child.is_none() { p.show_empty(n, id, realm) }
+    if child.is_none() {
+        p.show_empty(n, id, realm)
+        p.run_first(realm)
+    }
     .Some(realm)
 }
 
@@ -464,7 +475,7 @@ priv fn Page.make_empty(mut p: Page, id: u32, is_tab: bool, view: View, name: st
     let (home, now) = (p.realm, p.now)
     let (local, session) = web.stores(p)
     let opening = Opening {
-        url: "about:blank", origin: web.page_origin(p), referrer: web.known_address(p), base: web.base_address(p), local, session, history_length: if is_tab { 1 } else { p.web.api.history_length }, state: .None, scroll_y: 0.0,
+        url: "about:blank", origin: web.page_origin(p), referrer: web.known_address(p), base: web.base_address(p), local, session, history_length: if is_tab { 1 } else { p.web.api.history_length }, state: .None, scroll: (0.0, 0.0),
         scripts: [], ancestors: if is_tab { [] } else { web.ancestors_with(p) }, kind: if is_tab { .Page } else { .Frame }, sandbox: sandbox.clone(),
         entries: [], entry: 0, before: .None, cookies: SeenCookies { heard: 0, ..p.opening.cookies.clone() },
         session_shelf: if is_tab { "own $number" } else { p.opening.session_shelf.clone() }, name: name.clone(), top: if is_tab { number } else { p.opening.top }, waited: 0.0, has_opener: is_tab, policies: p.policy_texts(),
@@ -522,7 +533,17 @@ pub fn Page.make_tab(mut p: Page, id: u32, name: str, view: View, waits: bool) -
     if sandbox is .Some(words) && web.has_word(words.ascii_lower_str(), "allow-popups-to-escape-sandbox") { sandbox = .None }
     let (realm, number) = p.make_empty(id, true, view, name, sandbox) ?? return 0
     p.near.seats[realm].waits = waits
-    if waits { 0 } else { number }
+    if waits { return 0 }
+    p.run_first(realm)
+    number
+}
+
+/// Runs what a test suite has run before all else in an empty page that stays: the script that made it goes on with it at once.
+priv fn Page.run_first(mut p: Page, realm: u8) {
+    let home = p.realm
+    js.turn(mut p, realm)
+    if p.first.pop_front() is .Some(.Call { f, this, args }) { p.ended(js.run(mut p, f, this, args)) }
+    js.turn(mut p, home)
 }
 
 /// The document of such a tab is there, but somewhere else: what waited for it can go.
@@ -687,6 +708,7 @@ priv fn Page.sleep(mut p: Page, on: bool, now: f64) {
             p.rest_streams()
             // The bar in which somebody looks for a text closes when they leave, and who comes back finds no marks of that.
             if p.finder.text != "" { p.find("", .Look) }
+            web.leave_card(mut p)
         } else {
             for t in mut p.timers { t.due += now - since }
             if p.loader.stage == .Loaded && p.loader.refresh is .Some((at, to)) { p.loader.refresh = .Some((at + now - since, to.clone())) }
@@ -695,6 +717,8 @@ priv fn Page.sleep(mut p: Page, on: bool, now: f64) {
         }
         if i > 0 { js.turn(mut p, 0) }
     }
+    p.near.leaves_card = on && p.near.asked_card
+    if p.near.leaves_card { p.out.push(.Easel(false)) }
 }
 
 /// Whether nothing runs here right now.

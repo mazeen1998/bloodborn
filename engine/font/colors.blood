@@ -268,6 +268,8 @@ pub fn is_picture(c: u32) -> bool {
 priv const CAN_BE_PICTURES: str = "#*0-9©®‼⁉™ℹ↔-↙↩↪⌚⌛⌨⏏⏩-⏳⏸-⏺Ⓜ▪▫▶◀◻-◾☀-☄☎☑☔☕☘☝☠☢☣☦☪☮☯☸-☺♀♂♈-♓♟♠♣♥♦♨♻♾♿⚒-⚗⚙⚛⚜⚠⚡⚧⚪⚫⚰⚱⚽⚾⛄⛅⛈⛎⛏⛑⛓⛔⛩⛪⛰-⛵⛷-⛺⛽✂✅✈-✍✏✒✔✖✝✡✨✳✴❄❇❌❎❓-❕❗❣❤➕-➗➡➰➿⤴⤵⬅-⬇⬛⬜⭐⭕〰〽㊗㊙"
 priv const SELDOM_IN_COLOR: str = "🅰🅱🅾🅿🈂🈷🌡🌤-🌬🌶🍽🎖🎗🎙-🎛🎞🎟🏍🏎🏔-🏟🏳🏵🏷🐿👁📽🕉🕊🕯🕰🕳🕶-🕹🖇🖊-🖍🖥🖨🖱🖲🖼🗂-🗄🗑-🗓🗜-🗞🗡🗣🗨🗯🗳🗺🛋🛍-🛏🛠-🛥🛩🛰🛳"
 
+pub fn can_be_picture(c: u32) -> bool { is_among(c, CAN_BE_PICTURES) }
+
 /// Hands and people, which are pictures as in Chrome, though Unicode has them plain, and so has a page that asks for `font-variant-emoji: unicode`.
 priv const PLAIN_IN_UNICODE: str = "☝⛹✌✍🏋🏌🕴🕵🖐"
 
@@ -301,7 +303,7 @@ priv fn look_of(c: u32, rest: [u32], how: css.Emoji) -> u32 {
     if next == PLAIN || next == PICTURE && (c >= 0xA9 || key) { return next }
     if next >= 0x1F3FB && next <= 0x1F3FF { return COLORED }
     if how == .Normal { return if key || is_picture(c) { COLORED } else { AS_FOUND } }
-    if !(c >= 0x1F000 && c < 0x20000 || is_among(c, CAN_BE_PICTURES)) { return AS_FOUND }
+    if !(c >= 0x1F000 && c < 0x20000 || can_be_picture(c)) { return AS_FOUND }
     if how == .Emoji || how == .Unicode && is_picture(c) && !is_among(c, PLAIN_IN_UNICODE) { PICTURE } else { PLAIN }
 }
 
@@ -320,7 +322,7 @@ fn Fonts.find_look(mut f: Fonts, stack: u64, all: [u32], wanted: u32) -> Option<
             if !within(f.sources[p.source].ranges, c) { continue }
             if p.face != NO_FACE {
                 let font = f.fonts[f.faces[p.face].look.font]
-                let fits = if exact { font.variant(c, wanted).is_some() } else if wanted == PLAIN { font.colors == .None } else { font.colors != .None || wanted == COLORED }
+                let fits = if wanted == PLAIN { font.colors == .None && (!exact || font.variant(c, wanted).is_some()) } else if exact { font.variant(c, wanted).is_some() } else { font.colors != .None || wanted == COLORED }
                 if fits && font.has_all(all) { return .Some(p.face) }
             } else if own && !waits && !f.sources[p.source].is_late {
                 // One by one, as in `find`.
@@ -332,11 +334,11 @@ fn Fonts.find_look(mut f: Fonts, stack: u64, all: [u32], wanted: u32) -> Option<
     }
     let q = f.stacks[stack].query
     if wanted == PLAIN {
-        // The one that the system has for such a character is in colours, so another has to be asked for.
-        let is_here = false
-        for s in f.sources { if !s.declared && s.state is .Here(n) && f.fonts[n].colors == .None && f.fonts[n].glyph(c) != 0 { is_here = true } }
-        if is_picture(c) && !is_here { f.want_character(c, q, true) }
-        return .None
+        // Before a font with colours that the page names comes any without them that the system has.
+        let (face, g) = f.find(stack, c, .Plain)
+        let n = f.faces[face].look.font
+        // Without one it is the box of the built-in font.
+        return if g != 0 && (n != 0 || g != 1) && f.fonts[n].has_all(all) { .Some(face) } else { .None }
     }
     let there = false
     for i in 0..f.sources.len() {

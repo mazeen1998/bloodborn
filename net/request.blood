@@ -104,6 +104,7 @@ struct Quest {
     purpose: page.Purpose
     from_set: bool = false
     prefetch: bool = false
+    is_xhr: bool = false
     urgency: page.Urgency = .Usual
     mode: page.RequestMode
     credentials: page.Credentials
@@ -125,6 +126,8 @@ struct Quest {
     who: Who = Who {}
     /// The address the page asked for.
     first: str
+    /// Where it would go if whoever watches hadn't led it elsewhere, which the page doesn't see.
+    shown: Option<url.Url> = .None
     hops: u32 = 0
     /// How much of the answer scripts may see.
     seen_as: page.Visibility = .Basic
@@ -228,7 +231,7 @@ fn Quest.of(move r: page.Request, from: Document, move files: Vec<FilePart> = []
         first: to.without_fragment(), to: move to, method: move method, headers: move headers, login: move login, streams: r.streams, asks: r.asks,
         referrer: from.named(r.referrer, from.sheets),
         policy: if r.referrer_policy == "" { from.policy.clone() } else { r.referrer_policy }, body: Load { bytes: move r.body, files }, purpose: r.purpose, mode: r.mode, credentials: r.credentials,
-        from_set: r.from_set, prefetch, urgency: r.urgency,
+        from_set: r.from_set, prefetch, is_xhr: r.is_xhr, urgency: r.urgency,
         // No more than that, as in the standard: nobody can see it any more, or stop it.
         redirect: r.redirect, cache, integrity: r.integrity, from: .Some(from.clone()), by_user: false, keepalive: r.keepalive && is_small, rules: r.rules, is_module: r.is_module,
     }
@@ -413,6 +416,9 @@ fn Quest.circle(q: Quest) -> str {
 
 fn circle_of(user: u32, top: str) -> str { "$user $top" }
 
+/// Whether a circle is one of this user.
+fn is_of(circle: str, user: u32) -> bool { circle.starts_with("$user ") }
+
 /// `Job.host`: the server that a request goes to, for a circle.
 fn server_for(u: url.Url, circle: str) -> str { "${u.authority()} for $circle" }
 
@@ -505,7 +511,7 @@ pub fn Net.agent_at(n: Net, origin: str, path: str, user: u32) -> str {
     let checks = origin == "https://accounts.google.com" && !path.starts_with("/gsi/") || origin == "https://challenges.cloudflare.com" || origin.starts_with("https://www.google.") && !path.starts_with("/travel")
     let at = n.agent.find("; Bloodborn/") ?? return n.agent.clone()
     let end = n.agent.find(")") ?? n.agent.len()
-    // This one lets everybody wait for ever who is called Chrome or Safari and isn't.
+    // This one lets everybody wait for ever who is called Chrome or Safari and isn't, still on 1 January 2027.
     let is_silent = origin == "https://www.tradera.com"
     if !checks && !is_silent && !std.sync.Shared.with_mutex(n.state, { mut s => s.by_own_name.get_cloned_str("$user $origin") ?? false }) { return n.usual_agent() }
     "${n.agent[..at]}) AppleWebKit/537.36 (KHTML, like Gecko) ${n.agent[at + 2..end]}${if is_silent { "" } else { " Safari/537.36" }}"

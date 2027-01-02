@@ -372,14 +372,14 @@ priv fn Cascade.goes_slowly(k: Cascade, c: Css, d: dom.Dom, x: Spot) -> bool {
 pub fn Css.has_motion_events(c: Css) -> bool { !c.cascade.events.is_empty() || !c.cascade.drawn.events.is_empty() }
 
 /// What happened to transitions and animations since the last time someone asked, but for those that are still at their start if `begun`: they come
-/// after `begin_moves`.
-pub fn Css.take_motion_events(mut c: Css, begun: bool = false) -> Vec<MotionEvent> {
+/// after `begin_moves`. `of_scripts`: only those of scripts wait for that.
+pub fn Css.take_motion_events(mut c: Css, begun: bool = false, of_scripts: bool = false) -> Vec<MotionEvent> {
     let all = std.mem.take(mut c.cascade.events)
     if !begun || all.is_empty() { return all }
     let fresh: Vec<u32> = []
     for m in c.cascade.movers {
-        for y in m.changes { if y.fresh { fresh.push(y.id) } }
-        for r in m.runs { if r.fresh { fresh.push(r.id) } }
+        for y in m.changes { if y.fresh && !of_scripts { fresh.push(y.id) } }
+        for r in m.runs { if r.fresh && (r.is_scripted() || !of_scripts) { fresh.push(r.id) } }
     }
     c.cascade.events = [e.clone() for e in all if fresh.contains(e.id)]
     all.retain { e => !fresh.contains(e.id) }
@@ -490,7 +490,7 @@ pub fn Css.stop(mut c: Css, mut d: dom.Dom, id: u32) {
         let r = k.movers[i].runs[j]
         // The style still names it, so it has to stay.
         if r.is_scripted() { let _ = k.movers[i].runs.try_remove(j) } else { k.movers[i].runs[j].hand = .Nobody }
-        if !r.is_scripted() && r.stage != .Over { k.tell_run(c, i, .AnimationCancel, r, (r.time(c) - r.delay()).max(0.0)) }
+        if !r.is_scripted() && r.stage != .Over && r.hand != .Nobody { k.tell_run(c, i, .AnimationCancel, r, (r.time(c) - r.delay()).max(0.0)) }
         k.stir(mut d, i)
     }
     c.cascade = move k

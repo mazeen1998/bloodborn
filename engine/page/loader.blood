@@ -55,6 +55,8 @@ pub struct Loader {
     pub shares_size: bool = false
     pub tells_size: bool = false
     first_room: (f32, f32)
+    /// How large it heard that the drawing is that this document is.
+    pub drawn: Option<layout.Natural> = .None
     /// Scripts that run after parsing, in order; those that scripts put in and want in order; and those
     /// that run as soon as they can.
     late: Vec<dom.NodeId>
@@ -127,9 +129,9 @@ pub struct Loader {
     /// Where it was before that, once the listeners of `DOMContentLoaded` were through.
     stood: Option<f64> = .None
     /// Where the page was scrolled to when the user left it.
-    pub scroll: Option<f32>
+    pub scroll: Option<(f32, f32)>
     /// Where the page came to with that so far.
-    came_to: Option<f64>
+    came_to: Option<(f64, f64)>
     /// Until when it goes on towards that place, once it is loaded and still too short, or 0.
     returns: f64
     /// What the browser knows of the title and the icon.
@@ -146,6 +148,10 @@ pub struct Loader {
     stage: Phase
     /// How many tasks may still go before the `load` event of the window.
     patience: u32
+    /// The last thing that ran or came was a script. In Chrome `load` waits for what it left: site/js/last.html.
+    by_script: bool = false
+    /// A script has sent a form or gone to a `javascript:` address. In Chrome `load` waits for that, too: site/js/beforeload.html.
+    departs: bool = false
     /// When the document came.
     began: f64
     /// Another page is on its way: nothing here matters any more.
@@ -377,7 +383,7 @@ fn Page.open(mut p: Page, move o: Opening) {
     p.css.told = o.costume.features.clone()
     p.set_languages(o.languages)
     p.fonts.set_language(p.vm.locale)
-    p.loader.scroll = if o.scroll_y > 0.0 { .Some(o.scroll_y) } else { .None }
+    p.loader.scroll = if o.scroll != (0.0, 0.0) && o.scroll.1 >= 0.0 { .Some(o.scroll) } else { .None }
     p.started = p.now - o.waited.max(0.0).min(600000.0)
     let aim = web.cut_aim(mut o.url)
     for e in mut o.entries { web.cut_aim(mut e.url) }
@@ -1031,6 +1037,7 @@ priv fn Page.arrive(mut p: Page, move l: Load) {
 /// Fires a plain event at an element soon.
 fn Page.tell(mut p: Page, n: dom.NodeId, type: str) {
     if p.dom.kind(n) == .Free { return }
+    p.loader.by_script = false
     let target = web.wrap(mut p, n)
     web.fire_later(mut p, target, type, js.UNDEFINED)
 }
@@ -1187,8 +1194,8 @@ priv fn Page.end_document(mut p: Page, h: Option<Head>) {
         let text = p.loader.decoder.push(p.loader.whole, true)
         p.loader.whole = []
         let ok = (is_text || p.encoding() != "UTF-8") && try { p.dom.parse_xml(dom.DOCUMENT, text)?; true } catch { dom.BadXml { .. } => false }
-        // The words of a feed alone would run into each other.
-        let is_bare = ok && p.opening.kind == .Page && !text.contains("<?xml-stylesheet") && p.is_bare()
+        // The words of a feed alone would run into each other. A suite looks for its elements.
+        let is_bare = ok && p.opening.kind == .Page && p.opening.driven.is_none() && !text.contains("<?xml-stylesheet") && p.is_bare()
         if !ok || is_bare {
             // What stands for it is ours.
             p.dom.replace(dom.DOCUMENT, dom.NONE, dom.NONE)
@@ -1318,6 +1325,35 @@ priv fn Page.fire(mut p: Page, n: dom.NodeId, type: str) {
     p.ended(web.fire(mut p, target, type, js.UNDEFINED))
 }
 
+/// Whether `load` waits for nothing that is still on its way. Nobody hears of it when the page goes elsewhere already.
+priv fn Page.is_all_here(p: Page) -> bool {
+    p.loader.stage == .Parsed && p.loader.leaving.is_none() && !p.loader.loads.any({ l => l.holds }) && !p.awaits_child() && !p.films.is_loading() && p.loader.in_order.is_empty()
+        && p.loader.any_order.is_empty() && p.loader.imports.is_empty() && !p.loader.roots.any({ r => r.who is .Script(_) })
+}
+
+/// Whether the document is through, and no style sheet is on its way.
+pub fn Page.has_sheets(p: Page) -> bool { p.loader.stage is .Parsed | .Loaded && !p.loader.loads.any({ l => l.what is .Sheet(_) }) }
+
+/// Whether the empty document that a window begins with isn't complete yet. That takes a moment and no more.
+fn Page.begins_empty(p: Page) -> bool {
+    p.opening.url == "about:blank" && p.loader.stage != .Loaded && !p.loader.is_open && p.loader.loads.all({ l => l.what is .Document }) && (p.loader.stage != .Parsed || p.is_all_here())
+}
+
+/// Whether all that waits goes before `load`, as in Chrome after a script, and with films.
+priv fn Page.takes_time(p: Page) -> bool { p.loader.by_script || !p.web.hooks[web.Hook.index(.Film)].is_undefined() }
+
+/// Whether a task goes before `load`, such as the event of a picture that the page waited for, or that nobody listened to a promise. Some pages always have another.
+priv fn Page.has_before_load(p: Page) -> bool {
+    if p.loader.patience == 0 { return false }
+    if p.takes_time() || p.loader.departs { return !p.tasks.is_empty() }
+    let (tells, rejected) = (p.web.hooks[web.Hook.index(.Dispatch)], p.web.hooks[web.Hook.index(.Rejected)])
+    for i in 0..p.tasks.len() { if p.tasks.get(i) is .Some(.Call { f, .. }) && (f == tells || f == rejected) { return true } }
+    false
+}
+
+/// Whether `load` comes now, or the first picture and then that, and no timer or message before it.
+fn Page.loads_next(p: Page) -> bool { p.is_all_here() && !p.takes_time() && !p.has_before_load() && !(p.screen.seen.dom == std.u64.MAX && p.awaits_fonts()) }
+
 /// Moves on from parsing to the late scripts, `DOMContentLoaded` and `load`, when it is time.
 priv fn Page.next_phase(mut p: Page) -> bool {
     match p.loader.stage {
@@ -1328,8 +1364,7 @@ priv fn Page.next_phase(mut p: Page) -> bool {
             for (n, type) in std.mem.take(mut p.loader.told) { p.tell(n, type) }
             web.note_moment(mut p, .LoadedStart)
             p.tell_title()
-            // shortcut: scripts in the drawing that change its size come too late, tell it again when a website does that
-            if p.view.fills && layout.svg_page_size(p.dom) is .Some(x) { p.out.push(.Drawn { width: x.width, height: x.height, ratio: x.ratio }) }
+            if p.view.fills { p.tell_drawing() }
             p.out.push(.Reached(.Parsed))
             p.loader.jumps = true
             p.fire(dom.DOCUMENT, "DOMContentLoaded")
@@ -1339,22 +1374,18 @@ priv fn Page.next_phase(mut p: Page) -> bool {
         .Parsed => {
             // The listeners of `DOMContentLoaded` are through.
             let _ = web.note_first(mut p, .LoadedEnd)
-            // Nobody hears that it is there when it goes elsewhere already.
-            if p.loader.leaving.is_some() { return false }
-            if p.loader.loads.any({ l => l.holds }) || p.awaits_child() || p.films.is_loading() || !p.loader.in_order.is_empty() || !p.loader.any_order.is_empty()
-                || !p.loader.imports.is_empty() || p.loader.roots.any({ r => r.who is .Script(_) }) { return false }
+            if !p.is_all_here() { return false }
             // Within `document.close()` nothing else gets a turn.
             let has_time = p.vm.exec.is_idle()
-            // What the page draws first counts as part of it.
-            if p.screen.seen.dom == std.u64.MAX && !p.hidden && !p.is_unsized() && has_time {
+            // What the page draws first counts as part of it. In the empty one that a window begins with there is nothing to draw, and it is complete at once.
+            let is_empty = p.opening.url == "about:blank" && p.dom.first_element(p.dom.body()).is_none()
+            if p.screen.seen.dom == std.u64.MAX && !p.hidden && !p.is_unsized() && has_time && !is_empty {
                 if p.awaits_fonts() { return false }
                 // Advertisements bring many frames, and not each of them is worth a look at all the others.
                 if p.screen.step == .Rest { let _ = p.begin_frame(p.around.is_some()) }
                 return true
             }
-            if p.loader.loads.any({ l => l.holds }) { return false }
-            // The events of pictures and scripts come first. Some pages always have another task.
-            if !p.tasks.is_empty() && p.loader.patience > 0 && has_time {
+            if p.has_before_load() && has_time {
                 p.loader.patience -= 1
                 return false
             }
@@ -1377,7 +1408,7 @@ priv fn Page.next_phase(mut p: Page) -> bool {
             for type in ["pageshow", "load"] {
                 let name = web.text_value(mut p, type.clone())
                 let after = web.after_load(mut p)
-                p.tasks.push_front(.Call { f: p.web.hooks[web.Hook.index(.Dispatch)], this: js.UNDEFINED, args: [window, name, js.UNDEFINED, after] })
+                p.first.push_front(.Call { f: p.web.hooks[web.Hook.index(.Dispatch)], this: js.UNDEFINED, args: [window, name, js.UNDEFINED, after] })
             }
             if std.mem.replace(mut p.loader.prints, false) { web.print_later(mut p) }
             p.tell_title()
@@ -1432,15 +1463,16 @@ fn Page.look_around(mut p: Page) {
 /// Scrolls to where the user was, once the page is that long. Pictures above that place can still come, so it goes there again until everything is
 /// loaded, and for `RETURNS` after that if it is still too short, unless somebody scrolls meanwhile.
 fn Page.scroll_back(mut p: Page) {
-    let .Some(y) = p.loader.scroll else { return }
-    let is_elsewhere = p.loader.came_to is .Some(at) && at != web.page_scroll(p).1
+    let .Some((x, y)) = p.loader.scroll else { return }
+    let is_elsewhere = p.loader.came_to is .Some(at) && at != web.page_scroll(p)
     if !is_elsewhere && p.goes_back() {
         if p.tree.height - p.view.height < y && p.loader.stage < .Parsed { return }
         let top = web.page_scroller(p.dom)
-        web.scroll_to(mut p, top, 0.0, y, .Now)
-        p.loader.came_to = .Some(web.page_scroll(p).1)
+        web.scroll_to(mut p, top, x, y, .Now)
+        let at = web.page_scroll(p)
+        p.loader.came_to = .Some(at)
         if p.loader.stage != .Loaded { return }
-        if web.page_scroll(p).1 < y.to_f64() - 1.0 {
+        if at.1 < y.to_f64() - 1.0 || (at.0 - x.to_f64()).abs() > 1.0 {
             if p.loader.returns == 0.0 { p.loader.returns = p.now + RETURNS }
             return
         }
@@ -1469,9 +1501,9 @@ pub fn Page.tell_title(mut p: Page) {
 
 /// Scrolls the page to where it was, as far as it is long enough, and further once it is, unless somebody scrolled meanwhile. Below 0 scripts do that:
 /// `Out.Scrolled`.
-pub fn Page.restore_scroll(mut p: Page, y: f32) {
+pub fn Page.restore_scroll(mut p: Page, x: f32, y: f32) {
     if !(y >= 0.0) { return }
-    p.loader.scroll = .Some(y)
+    p.loader.scroll = .Some((x, y))
     p.loader.came_to = .None
     p.loader.returns = 0.0
     p.update_layout()
@@ -1687,26 +1719,26 @@ pub fn Page.close_written(mut p: Page) {
     while p.loader.parsing == .Ready { p.parse() }
     while p.loader.parsing == .Over && p.next_phase() {}
     if p.loader.stage != .Loaded { return }
-    let others = if p.around is .Some((home, _)) { p.of_realm(home).first.len() } else { 0 }
-    // `load` and `pageshow`
+    let (others, known) = (if p.around is .Some((home, _)) { p.of_realm(home).first.len() } else { 0 }, p.near.loaded.len())
+    // `load` and `pageshow`. The jobs that wait run after the script that closes it, when these are over.
     for _ in 0..2 {
-        let _ = p.run_task()
+        if p.first.pop_front() is .Some(.Call { f, this, args }) { p.ended(js.run(mut p, f, this, args)) }
         p.tell_around_now(others)
     }
+    p.near.loaded.truncate(known)
 }
 
 /// The page around this one hears at once that its frame has loaded, too: whoever listens only after `document.close()` hears nothing, as in Chrome.
 /// `others`: what else waits there already.
 priv fn Page.tell_around_now(mut p: Page, others: u64) {
     let (home, _) = p.around ?? return
-    let (own, known) = (p.realm, p.near.loaded.len())
+    let own = p.realm
     js.turn(mut p, home)
     while p.first.len() > others {
         let .Some(.Call { f, this, args }) = p.first.pop_back() else { break }
         p.ended(js.run(mut p, f, this, args))
     }
     js.turn(mut p, own)
-    p.near.loaded.truncate(known)
 }
 
 /// Nothing more comes for this page: a script or the user wants that. What is there stays, and nobody hears `load` any more, as in Chrome.

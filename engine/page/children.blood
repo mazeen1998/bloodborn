@@ -172,9 +172,11 @@ fn Page.took_frame(mut p: Page, n: dom.NodeId, on: bool) {
         // Without an address it holds an empty document, which is there at once.
         if is_first {
             // What its listeners put into the document isn't from the parser.
-            let by_parser = std.mem.replace(mut p.loader_parses, false)
+            let (by_parser, known) = (std.mem.replace(mut p.loader_parses, false), p.near.loaded.len())
             if (try web.dispatch(mut p, n, "load", "plain")) is .Err(e) { p.report(e.value) }
             p.loader_parses = by_parser
+            // The jobs that wait run after the script that put it there, so they aren't those of this event: many pages write into the frame next.
+            if !p.vm.exec.is_idle() { p.near.loaded.truncate(known) }
         } else { p.tell(n, "load") }
         return
     }
@@ -183,7 +185,7 @@ fn Page.took_frame(mut p: Page, n: dom.NodeId, on: bool) {
     let sandbox = p.sandbox_of(n)
     p.loader.drop_lazy(n)
     // What is there stays until somebody is near.
-    if p.dom.attr_or_empty(n, "loading").eq_ignore_ascii_case("lazy") && !p.is_near(n) {
+    if p.is_far(n) {
         p.put_aside(n)
         if web.is_followed(p) { let _ = p.frame_for(n) }
         return
@@ -589,6 +591,14 @@ fn Page.child_drawn(mut p: Page, id: u32, width: f32, height: f32, ratio: f32) {
     p.images.frames.insert(n.i, layout.Natural { width: side(width), height: side(height), ratio: side(ratio) })
     p.dom.touch_boxes(n)
     p.show_again()
+}
+
+/// Tells the page around this frame how large the drawing is that it is, and again when a script has made that another size.
+pub fn Page.tell_drawing(mut p: Page) {
+    let size = layout.svg_page_size(p.dom) ?? return
+    if p.loader.drawn == .Some(size) { return }
+    p.loader.drawn = .Some(size)
+    p.out.push(.Drawn { width: size.width, height: size.height, ratio: size.ratio })
 }
 
 /// Tells the page around this frame how large all that is in here is, if the document lets it know, so that the element can be as large. If not, it takes

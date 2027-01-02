@@ -449,6 +449,8 @@ priv fn Page.next_step_of_frame(mut p: Page) {
                 return p.ended(web.fire(mut p, target, "scrollend", init))
             }
             p.screen.step = .Ends
+            // What a script set in motion by asking for a place says so here, before it moves, as the standard has it. Elsewhere the frame that begins it comes first.
+            web.send_motion(mut p, true)
             web.end_moves(mut p)
         }
         .Ends => {
@@ -492,6 +494,8 @@ priv fn Page.next_step_of_frame(mut p: Page) {
             p.update_layout()
             // Before it is painted, or it would show somewhere else for a moment.
             if p.loader.returns != 0.0 { p.scroll_back() }
+            // What goes out of view in this frame remembers how large it got in it.
+            web.keep_sizes(mut p)
             web.show_near(mut p)
             let (news, scrolled) = (web.see_lines(mut p, true), web.see_scrolling(mut p))
             if web.see_leads(mut p) || news || scrolled { p.update_layout() }
@@ -1108,5 +1112,6 @@ pub fn Page.frame_pixels(p: Page, x: u32, y: u32, width: u32, height: u32, mut o
 /// Tells the browser how far the page is scrolled at the entry of the history where it is.
 pub fn Page.tell_scroll(mut p: Page) {
     let e = p.opening.entries.get_cloned(p.opening.entry.to_u64()) ?? return
-    p.out.push(.Scrolled { key: e.key, y: if p.web.api.forgets_scroll { -1.0 } else { web.page_scroll(p).1.to_f32() } })
+    let at = web.page_scroll(p)
+    p.out.push(.Scrolled { key: e.key, at: if p.web.api.forgets_scroll { (0.0, -1.0) } else { (at.0.to_f32(), at.1.to_f32()) } })
 }

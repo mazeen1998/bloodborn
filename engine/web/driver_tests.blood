@@ -42,9 +42,34 @@ test "test suites read the text that shows, also through shadow trees" {
     assert seen_text(mut p, host) == "given end"
     p.dom.remove(p.dom.nodes[host.i].first)
     assert seen_text(mut p, host) == "own end"
-    assert seen_text(mut p, by_id(p, "p")) == "Foo-Bar Foo_bar Don't" && seen_text(mut p, by_id(p, "q")) == "a\nb"
+    assert seen_text(mut p, by_id(p, "p")) == "Foo-Bar Foo_bar Don't" && seen_text(mut p, by_id(p, "q")) == " a\nb"
     let may = by_id(p, "r")
     assert seen_text(mut p, may) == "ΜΆΙΟΣ" && inner_text(mut p, may) == "ΜΑΪΟΣ"
+}
+
+test "test suites read the same text as in Firefox" {
+    // Each as js-seltext.py, js-seltextfuzz.py and js-seldispfuzz.py in exp/tools/js-pw have it from there.
+    for (inner, text) in [
+        ("<table><tr><td>a</td><td></td><td>c</td></tr><tr><td></td><td>x</td></tr></table>", "a c\nx"), ("<p>1</p><p></p><p>2</p>", "1\n2"), ("<p>1</p><p><br></p><p>2</p>", "1\n\n2"),
+        ("&#x2003;a&#x2003;", "a"), ("x&nbsp;<br>&nbsp;b", "x \n b"), ("<pre> a  b\n c </pre>", " a  b\n c "), ("o&#x200E;l&#x200B;m", "olm"),
+        ("a<p style='height: 0; overflow: hidden'>shut</p>", "a"), ("a<div style='width: 0; overflow: hidden'><div>shut</div></div>", "a"), ("a<p style='opacity: 0'>b</p>", "a"), ("a<b hidden>x<br>y</b>c", "a\nc"), ("a<textarea>t</textarea>", "at"),
+        ("a<ruby>b<rt>c</rt></ruby>d", "a\nb\nc\nd"), ("<p style='display: contents'>a</p>b", "a\nb"), ("a<math><mi>x</mi><mo>+</mo></math>b", "ax+b"),
+        ("<p style='text-transform: capitalize'>don’t 'ab' αβ 中ab</p>", "Don’T 'ab' αβ 中Ab"), ("<select style='opacity: 0'><option>a<option>b</select>", "a\nb"),
+    ] {
+        let p = page_with("<div id=x>$inner</div>")
+        let got = seen_text(mut p, by_id(p, "x"))
+        assert "$inner: $got" == "$inner: $text"
+    }
+    for (element, is_there) in [
+        ("<div id=x></div>", false), ("<div id=x><span> </span></div>", true), ("<div id=x style='overflow: hidden'> </div>", false), ("<div id=x style='overflow: hidden; height: 0'>a</div>", false),
+        ("<div id=x style='display: contents'>a</div>", true), ("<div id=x style='display: contents'></div>", false), ("<div id=x hidden=until-found>a</div>", false), ("<div id=x style='transform: scale(0)'>a</div>", true),
+        ("<div style='overflow: hidden; height: 0'><p id=x style='position: absolute'>a</p></div>", true), ("<div style='overflow: hidden; height: 0; position: relative'><p id=x style='position: absolute'>a</p></div>", false),
+        ("<svg width=10 height=10><path id=x d='M0 5H10' stroke=red /></svg>", true), ("<svg width=10 height=10><path id=x d='M0 5H10' /></svg>", false),
+    ] {
+        let p = page_with(element)
+        let got = is_seen(mut p, by_id(p, "x"))
+        assert "$element: $got" == "$element: $is_there"
+    }
 }
 
 test "Shift changes what a key types" {
@@ -97,10 +122,10 @@ test "a page that a test suite drives has run no built-in script that nobody ask
 
 test "sandboxes of test suites see the page, but not what its scripts left" {
     let p = page_with("<title>T</title><p id=a>text</p>")
-    assert bidi(mut p, "evaluate", "{\"params\":{\"expression\":\"window.own = 1; window.setTimeout = window.requestIdleCallback = () => 0; Object.defineProperty(window, 'performance', { value: 0 }); document.title = 'New'\"}}").contains("New")
+    assert bidi(mut p, "evaluate", "{\"params\":{\"expression\":\"window.own = 1; window.setTimeout = window.requestIdleCallback = () => 0; for (const k of ['performance', 'innerWidth']) Object.defineProperty(window, k, { value: 0 }); document.title = 'New'\"}}").contains("New")
     for (source, want) in [
         ("typeof own + document.title", "\"undefinedNew\""), ("var mine = 2; mine + self.mine + globalThis.mine", "6"), ("mine", "2"), ("window === self && document.defaultView !== window", "true"),
-        ("[] instanceof Array && document.querySelector('#a').textContent", "\"text\""), ("typeof Intl.DateTimeFormat", "\"function\""), ("setTimeout(() => {}) > 0 && requestIdleCallback(() => {}) > 0 && performance.now() >= 0", "true"),
+        ("[] instanceof Array && document.querySelector('#a').textContent", "\"text\""), ("typeof Intl.DateTimeFormat", "\"function\""), ("setTimeout(() => {}) > 0 && requestIdleCallback(() => {}) > 0 && performance.now() >= 0 && innerWidth > 0", "true"),
     ] { assert bidi(mut p, "evaluate", "{\"sandbox\":\"box\",\"params\":{\"expression\":\"$source\"}}").contains("\"value\":$want}") }
     assert bidi(mut p, "evaluate", "{\"params\":{\"expression\":\"typeof mine + own\"}}").contains("undefined1")
 }

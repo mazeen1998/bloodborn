@@ -55,7 +55,11 @@ fn Browser.play(mut b: Browser, mut all: Vec<Actor>) needs { Machine } {
             }
             for m in move std.mem.take(mut all[i].p.out) {
                 match m {
-                    .Console(c) => all[i].said.push(c.text.clone())
+                    .Console(c) => {
+                        // Whoever hears that may close the page at once, so the change goes out with it.
+                        if c.text == "wrote" { assert all[i].p.goes_on() }
+                        all[i].said.push(c.text.clone())
+                    }
                     .File { .. } | .DbTake { .. } | .DbGive(_) | .DbChange { .. } | .DbClear { .. } | .DbOpened { .. } | .DbList(_) | .Cache { .. } | .Store { .. } => {
                         if m is .DbTake { .. } | .DbList(_) | .Cache { .. } || m is .File { ask, .. } && !(ask is .Write { .. } | .Cut { .. }) { asked += 1 }
                         b.say(number, m)
@@ -82,6 +86,20 @@ fn Browser.let_run(mut b: Browser) needs { Machine } {
         std.sys.Clock.sleep(std.time.millis(1))
         b.hear_chores()
     }
+}
+
+test "a page says that it wrote into a database together with the change" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        with_lab(false) { mut b =>
+            let all: Vec<Actor> = [b.actor("https://a.example/", r##"
+                const db = await open(1, db => db.createObjectStore('rest'))
+                await when(db.transaction('rest', 'readwrite').objectStore('rest').put(1, 'x'))
+                say('wrote')
+            "##)]
+            b.play(mut all)
+            assert all[0].told() == "wrote"
+        }
+    } }
 }
 
 test "a database goes from page to page, and to the disk" {
@@ -167,6 +185,25 @@ test "pages wait for each other's transactions, and not for a page that is gone"
             let other = all[2].number
             b.say(other, .DbChange { name: "db", version: 0, schema: .None, dropped: [], records: [] })
             assert b.databases.all[k].version == 1 && !b.pages.any({ p => p.number == other && p.is_open })
+        }
+    } }
+}
+
+test "a database that is gone has no stores for a page that makes it again at once" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        with_lab(false) { mut b =>
+            let (one, two) = (b.pretend_tab("https://a.example/1").1, b.pretend_tab("https://a.example/2").1)
+            b.say(one, .DbTake { name: "db", seen: 0 })
+            // First somebody looks whether it is on the disk.
+            while b.databases.all[0].holder != one {
+                std.sys.Clock.sleep(std.time.millis(1))
+                b.hear_chores()
+            }
+            b.say(one, .DbChange { name: "db", version: 1, schema: .Some([1]), dropped: [], records: [] })
+            b.say(two, .DbTake { name: "db", seen: 0 })
+            b.say(one, .DbChange { name: "db", version: 0, schema: .None, dropped: [], records: [] })
+            b.say(one, .DbGive("db"))
+            assert b.sent(two).any({ m => m is .DbYours { version, schema: .Some(schema), .. } && version == 0 && schema.is_empty() })
         }
     } }
 }
