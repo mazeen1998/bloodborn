@@ -30,6 +30,15 @@ pub bundle Sockets = { Pairs, Win32, hemo.sound.CoreAudio, hemo.net.Names }
 /// `std.sys.Unix` can't go where other threads run, as the network's do.
 shareable extern service Pairs {
     fn socketpair(domain: i32, kind: i32, protocol: i32, mut ends: std.sys.PipePair) -> i32 fails { std.os.Errno } = "socketpair"
+    /// For `Starter`.
+    fn calloc(count: u64, size: u64) -> u64 = "calloc"
+    fn free(at: u64) = "free"
+    fn put(to: u64, @ptr from: [u8], bytes: u64) -> u64 = "memcpy"
+    fn get(@ptr mut to: [u8], from: u64, bytes: u64) -> u64 = "memcpy"
+    @target(os: "linux")
+    fn sendmsg(fd: i32, message: u64, flags: i32) -> i64 fails { std.os.Errno } = "sendmsg"
+    @target(os: "linux")
+    fn recvmsg(fd: i32, message: u64, flags: i32) -> i64 fails { std.os.Errno } = "recvmsg"
     /// A process that starts with this is responsible for itself, and not whoever started it, when macOS asks the user whether they may.
     @target(os: "macos")
     fn responsibility_spawnattrs_setdisclaim(mut attrs: std.sys.SpawnAttrs, on: i32) -> i32 = "responsibility_spawnattrs_setdisclaim"
