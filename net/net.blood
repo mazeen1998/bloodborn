@@ -1254,7 +1254,7 @@ fn Net.take_hints(n: Net, q: Quest, a: Answer, now: i64) -> bool {
 }
 
 /// Those that outlive the browser: what agents and tests have in tabs of their own doesn't.
-pub fn Net.save_lookers(n: Net) -> Vec<Looker> { std.sync.Shared.with_mutex(n.state, { mut s => [x.clone() for x in s.lookers if hemo.is_ours(x.user)] }) }
+pub fn Net.save_lookers(n: Net) -> Vec<Looker> { std.sync.Shared.with_mutex(n.state, { mut s => [x.clone() for x in s.lookers if hemo.is_ours(x.user) && !hemo.is_guest_tab(x.user)] }) }
 pub fn Net.load_lookers(n: Net, all: [Looker]) { std.sync.Shared.with_mutex(n.state, { mut s => s.lookers = [x.clone() for x in all[..std.num.min(MAX_STRICT, all.len())]] }) }
 
 fn Net.is_strict(n: Net, host: str) -> bool needs { std.sys.Clock } {

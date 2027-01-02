@@ -61,13 +61,18 @@ pub fn Browser.pages_beside(b: Browser, window: u32) -> Vec<(u32, f32, f32)> {
 /// Whether a tab can stand beside others.
 priv fn Browser.may_stand(b: Browser, t: u64) -> bool { !b.tabs[t].is_drawn() && b.tabs[t].print.is_none() }
 
+/// Whether two tabs of the user can share a row: with the same sign-ins, or as a guest beside them.
+priv fn Browser.may_share(b: Browser, t: u64, o: u64) -> bool {
+    b.tabs[t].user == b.tabs[o].user || b.tabs[t].is_guest() || b.tabs[o].is_guest() && b.tabs[t].space == b.tabs[o].space
+}
+
 /// Puts a tab beside another one of its window, at the left or at the right, and `goes` there or stays in the other one. What it stood for at the side goes to rest.
 /// Answers whether that was possible.
 pub fn Browser.put_beside(mut b: Browser, id: u32, to: u32, is_left: bool, goes: bool = true) -> bool needs { Machine } {
     let (t, o) = (b.tab(id) ?? return false, b.tab(to) ?? return false)
     // Those of the user are in one space, with its sign-ins. One of an agent stays where it belongs.
     let is_mixed = b.tabs[t].agent != 0 || b.tabs[o].agent != 0
-    if id == to || !b.may_stand(t) || !b.may_stand(o) || b.tabs[t].window != b.tabs[o].window || !is_mixed && b.tabs[t].user != b.tabs[o].user { return false }
+    if id == to || !b.may_stand(t) || !b.may_stand(o) || b.tabs[t].window != b.tabs[o].window || !is_mixed && !b.may_share(t, o) { return false }
     if b.row_with(o).count({ i => i != t }) >= MOST_BESIDE { return false }
     b.leave_row(id)
     b.select(to)

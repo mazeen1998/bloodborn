@@ -75,7 +75,7 @@ fn Net.sign_in(n: Net, mut h: Hand, q: Quest, from: Space, sent: [(str, str)], a
         if Ask.of(asked).is_some() || name == "" { return .None }
         i.name = name
         i.password = password
-    } else if !by_itself || !hemo.is_ours(q.who.user) { return .None }
+    } else if !by_itself || !hemo.is_ours(q.who.user) || hemo.is_guest_tab(q.who.user) { return .None }
     let who = h.signer(n, i)? ?? return .None
     let r = try n.sign_on(mut h, q, from, space, sent, way, who)
     std.sys.close_raw(who)

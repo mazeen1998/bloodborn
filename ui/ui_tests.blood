@@ -1031,7 +1031,7 @@ test "the address finds a hidden plugin panel by name and opens that one, not a 
 test "at the side the address finds what the browser can do also by what others call it" {
     let news = [state_at("https://a.example/", false), "{\"name\":\"address\",\"data\":true}"]
     let html = INTERFACE.replace("run('ui.ready')", "run('ui.ready'); new MutationObserver(() => run('ui.says', { all: $('suggest').textContent })).observe($('suggest'), { childList: true })")
-    for (words, name) in [("split", "Open something side by side"), ("hide", "Put the side away"), ("sidebar", "Put the side away"), ("vertical tabs", "Tabs on top"), ("profile", "New space"), ("workspace", "New space"), ("extension", "Plugins"), ("incognito", "New private window")] {
+    for (words, name) in [("split", "Open something side by side"), ("hide", "Put the side away"), ("sidebar", "Put the side away"), ("vertical tabs", "Tabs on top"), ("profile", "New space"), ("workspace", "New space"), ("extension", "Plugins"), ("incognito", "New private window"), ("container", "New guest tab")] {
         let (asked, wrong, _) = interface_told(news, [("\"ui.suggest\"", "{\"go\":null,\"found\":[],\"last\":[]}")], [], 1000.0, words, 1, .None, 0, "side 240", 600.0, 1.0, false, html)
         let last = ""
         for x in asked { if x.contains("\"ui.says\"") { last = x.clone() } }

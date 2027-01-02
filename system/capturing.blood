@@ -163,7 +163,7 @@ priv fn Browser.may_capture(b: Browser, number: u32, what: str) -> bool {
 /// What a website calls a device: always the same, but something else for each website, once somebody cleared what websites keep, and in private.
 fn Browser.device_name(b: Browser, i: u64, device: str) -> str needs { Machine } {
     let path = "${b.profile.folder}/devices"
-    let salt = if b.profile.folder == "" || !is_ours(owner_parts(b.pages[i].storage).0) { hex(b.secret) } else {
+    let salt = if b.profile.folder == "" || !is_ours(owner_parts(b.pages[i].storage).0) || is_guest_tab(owner_parts(b.pages[i].storage).0) { hex(b.secret) } else {
         std.sys.Fs.read_text(path) ?? {
             let new = hex(std.sys.Random.bytes(16) ?? b.secret.clone())
             std.sys.Fs.write_atomic(path, std.bytes.of_str(new)) ?? ()

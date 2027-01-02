@@ -227,7 +227,8 @@ pub fn Browser.open_in_group(mut b: Browser, group: u32) -> u32 needs { Machine 
     let last: Option<u64> = .None
     for i in 0..b.tabs.len() { if b.tabs[i].group == group && group != 0 { last = .Some(i) } }
     let t = last ?? return 0
-    let (from, user) = (b.tabs[t].id, b.tabs[t].user)
+    // As a guest only whoever asks for that.
+    let (from, user) = (b.tabs[t].id, if b.tabs[t].is_guest() { 0 } else { b.tabs[t].user })
     b.open_tab("about:blank", true, user, from)
 }
 

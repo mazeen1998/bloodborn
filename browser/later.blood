@@ -97,8 +97,9 @@ fn Browser.write_group_sites(mut b: Browser) needs { Machine } {
 
 // Groups that wait
 
-/// What of a tab can come back: its page, or the one that is still on its way.
+/// What of a tab can come back: its page, or the one that is still on its way. That of a guest would come back as the user.
 fn Tab.for_later(t: Tab) -> Option<(str, str)> {
+    if t.is_guest() { return .None }
     if t.past() is .Some(p) && p.at < p.visits.len() && can_star(p.visits[p.at].0) { return .Some((p.visits[p.at].0.clone(), one_line(cut(p.visits[p.at].1, MAX_TITLE)))) }
     if t.going is .Some(g) && can_star(g.url) { .Some((g.url.clone(), "")) } else { .None }
 }
