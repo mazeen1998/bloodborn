@@ -1,0 +1,42 @@
+/// Guest tabs: what they know, and what stays of them.
+namespace hemo
+
+test "a guest tab knows nothing of the others, and leaves nothing" {
+    provide { std.sys.Host, std.os.Libc, std.sys.ProcSys, Sockets, Paper, std.tasks.PoolTasks } { provide { std.sys.Env.Test } {
+        with_lab(true) { mut b =>
+            b.options.only_opens = true
+            let (mine, _) = b.pretend_tab("https://meet.example/room")
+            let window = b.front()
+            let one = b.again_as_guest(mine)
+            let two = b.open_guest_tab(window)
+            let (a, c) = (b.tab(one) ?? 0, b.tab(two) ?? 0)
+            let (first, second) = (b.tabs[a].user, b.tabs[c].user)
+            assert b.tabs[a].is_guest() && b.tabs[c].is_guest() && first != second && !b.tabs[b.tab(mine) ?? 0].is_guest()
+            assert is_ours(first) && b.profile.folder_of_user(first) == "" && b.profile.folder_of_user(0) != ""
+            // It stands next to the one that it is from, and both can show.
+            assert b.strip(window) == [mine, one, two] && b.put_beside(one, mine, false)
+            b.leave_row(one)
+            // What it leads to belongs to it, and so does a copy.
+            let more = b.add_tab(false, first, one)
+            assert b.tabs[b.tab(more) ?? 0].user == first
+            // What a website keeps there, and what it may.
+            let _ = b.net.set_cookie(net.Cookie { name: "who", value: "guest", domain: "meet.example", host_only: true, path: "/", secure: true, http_only: false, same_site: .Lax, expires: .None }, first)
+            b.grants.push((first, "https://meet.example", "camera", "granted"))
+            assert b.net.cookies(first).len() == 1 && b.net.cookies(0).is_empty() && b.net.cookies(second).is_empty()
+            assert b.grant_of(0, "https://meet.example", "camera") == "prompt" && b.all_grants()[0].1 == "meet.example (a guest tab)"
+            // Nobody writes down that it is there, also not for later.
+            b.tabs[b.tab(one) ?? 0].arrive(.Push, "https://meet.example/room", .None, 1)
+            assert b.tabs_to_keep().len() == 1 && b.tabs[b.tab(one) ?? 0].for_later().is_none()
+            b.close_tab(one)
+            assert b.closed.is_empty()
+            for i in 0..b.pages.len() { b.pages[i].process = .None }
+            b.pages.retain({ p => !(p.role is .Leaving) })
+            b.tend_agents(std.sys.Clock.now())
+            assert b.net.cookies(first).len() == 1
+            b.close_tab(more)
+            b.pages.retain({ p => !(p.role is .Leaving) })
+            b.tend_agents(std.sys.Clock.now())
+            assert b.net.cookies(first).is_empty() && b.grants.is_empty() && !b.users.any({ u => u.0 == first }) && b.users.any({ u => u.0 == second })
+        }
+    } }
+}
