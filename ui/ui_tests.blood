@@ -2074,9 +2074,9 @@ test "with the tabs above the page others stand beside it as well: with the mous
         ([(450.0f32, 300.0f32), (484.0, 300.0)], 0u8, "\"ui.pull\",\"params\":{\"tab\":1,\"wide\":480}"), ([(270.0, 20.0)], 0, "\"select\",\"params\":{\"tab\":2}"),
         // Whoever takes one away from the strip sees the page again that showed before, and that one again once it is back.
         ([(470.0, 20.0), (470.0, 200.0), (470.0, 300.0)], 0, "\"select\",\"params\":{\"tab\":1}"), ([(470.0, 20.0), (470.0, 200.0), (470.0, 20.0)], 0, "\"select\",\"params\":{\"tab\":3}"),
-        // The fourth entry of the menus, and the fifth.
-        ([(470.0, 20.0), (500.0, 137.0)], 2, "\"ui.beside\",\"params\":{\"tab\":3,\"to\":1}"), ([(700.0, 20.0), (730.0, 137.0)], 2, "\"ui.group\",\"params\":{\"tab\":4"),
-        ([(90.0, 20.0), (120.0, 137.0)], 2, "\"ui.suggest\""), ([(90.0, 20.0), (120.0, 169.0)], 2, "\"ui.alone\",\"params\":{\"tab\":1}"),
+        // The fifth entry of the menus, and the sixth: the third opens the page as a guest.
+        ([(470.0, 20.0), (500.0, 169.0)], 2, "\"ui.beside\",\"params\":{\"tab\":3,\"to\":1}"), ([(700.0, 20.0), (730.0, 169.0)], 2, "\"ui.group\",\"params\":{\"tab\":4"),
+        ([(90.0, 20.0), (120.0, 169.0)], 2, "\"ui.suggest\""), ([(90.0, 20.0), (120.0, 201.0)], 2, "\"ui.alone\",\"params\":{\"tab\":1}"),
     ]
     for (way, button, wanted) in cases {
         // Only who holds the button for a while means what is below the mouse then.
@@ -2087,7 +2087,7 @@ test "with the tabs above the page others stand beside it as well: with the mous
         assert wrong == "" && if wanted.contains("\"select\"") { selects.len() > 0 && selects[selects.len() - 1].contains(wanted) } else { asked.any({ a => a.contains(wanted) }) }
     }
     // A narrow window has room for only one.
-    let (asked, wrong, _) = interface_told([states[0].clone()], [], [(470.0, 20.0), (500.0, 137.0)], 1000.0, "", 0, .None, 2, "{SIDE}", 600.0, 1.0, false, INTERFACE, 630.0)
+    let (asked, wrong, _) = interface_told([states[0].clone()], [], [(470.0, 20.0), (500.0, 169.0)], 1000.0, "", 0, .None, 2, "{SIDE}", 600.0, 1.0, false, INTERFACE, 630.0)
     assert wrong == "" && !asked.any({ a => a.contains("ui.beside") })
 }
 
