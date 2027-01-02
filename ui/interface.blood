@@ -235,6 +235,9 @@ html:not(.side) .leads { min-width: 110px; }
 @keyframes gone { to { visibility: hidden; } }
 @keyframes turn { to { transform: rotate(1turn); } }
 
+/* Its sign-ins are not those of the others. */
+.guest > span::before { content: 'Guest'; margin-right: 6px; padding: 1px 5px; border: 1px solid var(--line); border-radius: var(--corner-s); background: var(--field); color: var(--soft); font-size: 0.85em; }
+
 /* An agent is in this tab, or waits for a word about that. */
 .agent, .asks { box-shadow: inset 0 2px var(--red); }
 .asks:not([aria-selected=true]) { animation: wait calc(2 * var(--beat)) ease-in-out infinite alternate; }
@@ -1476,15 +1479,16 @@ function dress(e, t, name, where) {
     e.classList.toggle('marked', marked.has(t.id))
     draw_captures(e.children[3], t.captures ?? '', 'This page')
     e.classList.toggle('agent', has_agent(t))
+    e.classList.toggle('guest', !!t.guest)
     e.classList.toggle('asks', t.agent?.is === 'asks')
     e.children[2].setAttribute('aria-label', t.silent ? 'Muted' : 'Plays sound')
     e.children[2].title = t.silent ? 'Unmute' : 'Mute'
     e.setAttribute('aria-selected', is_on)
-    e.setAttribute('aria-label', name + (t.asleep ? ', asleep' : '') + (marked.has(t.id) ? ', chosen' : '') + (t.silent ? ', muted' : t.heard ? ', plays sound' : '') + (t.captures ? `, uses your ${captured(t)}` : '') + (has_agent(t) ? `, with an agent${t.agent.you ? ' as you' : ''}` : '') + where)
+    e.setAttribute('aria-label', name + (t.asleep ? ', asleep' : '') + (marked.has(t.id) ? ', chosen' : '') + (t.guest ? ', a guest tab' : '') + (t.silent ? ', muted' : t.heard ? ', plays sound' : '') + (t.captures ? `, uses your ${captured(t)}` : '') + (has_agent(t) ? `, with an agent${t.agent.you ? ' as you' : ''}` : '') + where)
     e.children[1].textContent = name
     // Tab reaches the selected one. The arrows go through the others.
     e.tabIndex = is_on ? 0 : -1
-    if (!side) e.title = name + (t.space && !t.everywhere ? ` (${spaces.find(s => s.id === t.space)?.name})` : '')
+    if (!side) e.title = name + (t.guest ? ' (guest: nobody is signed in from your other tabs)' : '') + (t.space && !t.everywhere ? ` (${spaces.find(s => s.id === t.space)?.name})` : '')
     if (e.sign !== what) e.sign = what, e.firstChild.replaceWith(sign(what))
 }
 const name_of = t => t.title || (short(t.url) || short(t.to)).replace('http://', '') || 'New tab'
@@ -1936,7 +1940,7 @@ const is_page = t => !!t && !is_drawn(t) && !t.print
 /// Whether a tab can stand beside others.
 const can_stand = t => has_rows() && is_page(t)
 /// Whether two of them have the same sign-ins, or one is that of an agent, which keeps its own.
-const are_kin = (t, o) => t.user === o.user || [t, o].some(x => x.agent?.is === 'own')
+const are_kin = (t, o) => t.user === o.user || [t, o].some(x => x.guest || x.agent?.is === 'own')
 /// Whether this one can come to those that show.
 const can_join = t => can_stand(t) && can_stand(tab()) && are_kin(t, tab()) && !row_of(tab()).includes(t) && row_of(tab()).length < 4
 /// Where a tab would stand that somebody lets go of there: at the left or at the right of a page. From above, one goes straight down to have it in a window of
@@ -1990,6 +1994,7 @@ $('tabs').addEventListener('contextmenu', e => {
     open_menu([
         ['Reload', id === state.active ? 'Ctrl+R' : '', !is_drawn(t) && (() => run('reload', { tab: id }))],
         ['Duplicate', '', is_page(t) && (() => run('ui.duplicate', { tab: id }))],
+        ...as_guest(t),
         ...elsewhere(t),
         ['Move to new window', '', state.tabs.length > 1 && (() => run('ui.move_out', { tab: id }))],
         ...id === state.active && can_stand(t) && row_of(t).length < 4 ? [[SPLIT, '', () => ask('beside')]] : [],
@@ -2310,6 +2315,8 @@ const earlier_rows = () => bunches.times.map(t => {
 })
 const earlier_times = () => bunches.times?.length ? [['Earlier sessions', '›', earlier_rows()]] : []
 
+/// The same page once more, where the website doesn't know who somebody is.
+const as_guest = t => !t?.guest && is_page(t) && /^https?:/.test(t.url) ? [['Open again as a guest', '', () => run('ui.again_as_guest', { tab: t.id })]] : []
 /// The other browsers on this computer: what a page that doesn't work here opens in.
 let others = []
 hemo.on('others', now => { others = now })
@@ -2558,7 +2565,7 @@ function kept_menu(row, x, y) {
     ]
     if (!k.url) return open_menu([open_all_entry(k), [k.is_shut ? 'Open' : 'Shut', '', () => open_row(row)], ['Rename', '', () => rename(row)], ...places.length ? [null, ...places] : [], null, ['Remove the folder, and keep what is in it', '', () => run('ui.unpin', { what: key, folder: '' })], with_all(k.folder)], x, y)
     open_menu([
-        ...t ? [['Reload', '', () => run('reload', { tab: id })], ['Duplicate', '', () => run('ui.duplicate', { tab: id })], [t.silent ? 'Unmute' : 'Mute', '', () => run('ui.hush', { tab: id, on: !t.silent })], null] : [['Open', '', () => open_row(row)], null],
+        ...t ? [['Reload', '', () => run('reload', { tab: id })], ['Duplicate', '', () => run('ui.duplicate', { tab: id })], ...as_guest(t), [t.silent ? 'Unmute' : 'Mute', '', () => run('ui.hush', { tab: id, on: !t.silent })], null] : [['Open', '', () => open_row(row)], null],
         ...row.classList.contains('gone') ? [['Back to its address', '', () => run('ui.go_home', { tab: id })], ['Keep the address where it is now', '', can_star(t) && (() => run('ui.settle', { tab: id }))], null] : [],
         ...!t && can_join({ ...k, agent: null }) ? [[BESIDE, '', () => run('ui.open', { url: k.url, beside: state.active })]] : t && can_join(t) ? [[BESIDE, '', () => run('ui.beside', { tab: id, to: state.active })]] : [],
         ...is_fave ? [] : [['Rename', '', () => rename(row)]], ...places, null,
@@ -3399,7 +3406,7 @@ async function look() {
 const names_of = all => all.slice(0, 3).map(x => [...x].length > 24 ? [...x].slice(0, 23).join('').trimEnd() + '…' : x).join(', ') + (all.length > 3 ? ` and ${all.length - 3} more` : '')
 /// What people call some of these who come from elsewhere.
 const OTHER_NAMES = {
-    'New private window': 'incognito', 'Put the side away': 'hide sidebar', 'Keep the side here': 'show sidebar', 'Tabs on top': 'sidebar vertical horizontal',
+    'New private window': 'incognito', 'New guest tab': 'container another account signed out', 'Open this page again as a guest': 'container another account signed out', 'Put the side away': 'hide sidebar', 'Keep the side here': 'show sidebar', 'Tabs on top': 'sidebar vertical horizontal',
     'Open something side by side': 'split view', 'New space': 'profile workspace', Plugins: 'extensions add-ons',
 }
 /// What of these is found by the words that somebody typed. Some have more names than the one that shows.
@@ -3861,7 +3868,7 @@ function commands() {
     const t = tab(), to = { tab: t?.id }, can_pin = can_star(t) && !is_private && !pin_of(t)
     return [...entries(quiet_there), ...plugin_acts(), ...bunches.later.map(g => [`Open the group “${g.name}” again`, '', () => run('ui.open_later', { id: g.id })]), ['Zoom in', 'Ctrl++', press('zoom in')], ['Zoom out', 'Ctrl+-', press('zoom out')],
         ['Pin this page', '', can_pin && (() => run('ui.pin', { ...to, into: space().root }))], ['Make this page a favourite', '', can_pin && (() => run('ui.pin', { ...to, into: FAVES }))],
-        [t?.silent ? 'Unmute this tab' : 'Mute this tab', '', () => run('ui.hush', { ...to, on: !t.silent })], ['Duplicate this tab', '', is_page(t) && (() => run('ui.duplicate', to))], ...others.length && /^https?:/.test(t?.url ?? '') ? others.map(x => [`Open this page in ${x.name}`, '', () => run('ui.open_elsewhere', { ...to, entry: x.entry })]) : [],
+        [t?.silent ? 'Unmute this tab' : 'Mute this tab', '', () => run('ui.hush', { ...to, on: !t.silent })], ['Duplicate this tab', '', is_page(t) && (() => run('ui.duplicate', to))], ...as_guest(t).map(([, keys, act]) => ['Open this page again as a guest', keys, act]), ...others.length && /^https?:/.test(t?.url ?? '') ? others.map(x => [`Open this page in ${x.name}`, '', () => run('ui.open_elsewhere', { ...to, entry: x.entry })]) : [],
         ...t ? ways_to_group(t).filter(w => !Array.isArray(w[2])).map(([name, keys, act]) => [name.replace('Add to', 'Add this tab to').replace('Take out', 'Take this tab out'), keys, act]) : [],
         [SPLIT, '', can_stand(t) && row_of(t).length < 4 && (() => ask('beside'))], ['Show this page alone again', '', row_of(t).length > 1 && (() => run('ui.alone', to))],
         ['Move this tab to a new window', '', state.tabs.length > 1 && (() => run('ui.move_out', to))], ['Close this tab', 'Ctrl+W', press('close')], ['Clear the tabs of today', '', $('tidy').onclick],
@@ -3901,6 +3908,7 @@ function entries(quiet, menu = false) {
         ['New tab', 'Ctrl+T', press('new tab')],
         ['New window', 'Ctrl+N', press('new window')],
         ['New private window', 'Ctrl+Shift+N', press('private window')],
+        ['New guest tab', '', () => run('ui.guest_tab')],
         ...state.can_reopen ? [['Reopen closed tab', 'Ctrl+Shift+T', press('reopen')]] : [],
         ...state.tabs.length > 1 ? [['Find a tab', 'Ctrl+Shift+A', press('find tab')]] : [],
         ...menu ? saved_groups() : [],
@@ -3952,6 +3960,7 @@ hemo.on('menu', m => {
         .../^(?:https?|file):/.test(m.link) ? [
             ['Open in new window', '', () => run('ui.open', { url: m.link, new_window: true, kin: t.id })],
             ['Open in private window', '', () => run('ui.open', { url: m.link, private: true, kin: t.id })],
+            ['Open in guest tab', '', /^http/.test(m.link) && (() => run('ui.open', { url: m.link, new_tab: true, as_guest: true, kin: t.id }))],
         ] : [],
         ...can_stand(t) && row_of(t).length < 4 ? [['Open link side by side', '', () => run('ui.open', { url: m.link, beside: t.id, kin: t.id })]] : [],
         ['Save what it leads to', '', /^https?:/.test(m.link) && (() => run('ui.save', { url: m.link }))],
@@ -5396,7 +5405,7 @@ $('safety').onclick = async () => {
         await set_plugin('here', at, !on)
         press('reload')()
     } })))
-    $('kept').textContent = t.apart ? 'An agent opened this tab. It has cookies of its own, so nobody is signed in here just because you are elsewhere. They go when it closes.' : kept.length ? `It keeps ${kept.join(' and ')} on this computer.` : 'It keeps nothing on this computer.'
+    $('kept').textContent = t.apart ? 'An agent opened this tab. It has cookies of its own, so nobody is signed in here just because you are elsewhere. They go when it closes.' : t.guest ? `This is a guest tab. Websites don't know there who you are in your other tabs, and what they keep${kept.length ? ` (${kept.join(' and ')})` : ''} goes when it closes.` : kept.length ? `It keeps ${kept.join(' and ')} on this computer.` : 'It keeps nothing on this computer.'
     show('unkeep', kept.length)
     $('may').textContent = sayings(grants)
     show('unmay', grants.length)

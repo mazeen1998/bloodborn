@@ -1183,7 +1183,7 @@ test "what somebody has already says which keys take it, while Enter still does 
 test "at the side the address finds what the browser can do also by what others call it" {
     let news = [state_at("https://a.example/", false), "{\"name\":\"address\",\"data\":true}"]
     let html = INTERFACE.replace("run('ui.ready')", "run('ui.ready'); new MutationObserver(() => run('ui.says', { all: $('suggest').textContent })).observe($('suggest'), { childList: true })")
-    for (words, name) in [("split", "Open something side by side"), ("hide", "Put the side away"), ("sidebar", "Put the side away"), ("vertical tabs", "Tabs on top"), ("profile", "New space"), ("workspace", "New space"), ("extension", "Plugins"), ("incognito", "New private window")] {
+    for (words, name) in [("split", "Open something side by side"), ("hide", "Put the side away"), ("sidebar", "Put the side away"), ("vertical tabs", "Tabs on top"), ("profile", "New space"), ("workspace", "New space"), ("extension", "Plugins"), ("incognito", "New private window"), ("container", "New guest tab")] {
         let (asked, wrong, _) = interface_told(news, [("\"ui.suggest\"", "{\"go\":null,\"found\":[],\"last\":[]}")], [], 1000.0, words, 1, .None, 0, "side 240", 600.0, 1.0, false, html)
         let last = ""
         for x in asked { if x.contains("\"ui.says\"") { last = x.clone() } }
@@ -2872,11 +2872,11 @@ test "in a small window what the address offers is wider than the field, and eac
     assert wrong == "" && asked.any({ x => x.contains("\"fits\":true") })
 }
 
-test "the link menu opens another window or a private one" {
+test "the link menu opens another window, a private one or a guest tab" {
     let t = hemo.Tab { id: 1, page: 1, live: 1, url: "https://a.example/", title: "A", session: Map.new(), told: Set.new() }
     let state = "{\"name\":\"state\",\"data\":${describe(0, [t], [], 1, false, false, false, [])}}"
     let menu = "{\"name\":\"menu\",\"data\":{\"link\":\"https://b.example/\",\"x\":20,\"y\":90}}"
-    for (keys, where) in [("↓↓\n", "new_window"), ("↓↓↓\n", "private")] {
+    for (keys, where) in [("↓↓\n", "new_window"), ("↓↓↓\n", "private"), ("↓↓↓↓\n", "new_tab\":true,\"as_guest")] {
         let (asked, wrong, _) = interface_told([state.clone(), menu.clone()], [], [], 1000.0, keys)
         assert wrong == "" && asked.any({ x => x.contains("\"ui.open\",\"params\":{\"url\":\"https://b.example/\",\"$where\":true,\"kin\":1}") })
     }
@@ -2887,7 +2887,7 @@ test "the menu allows ads on just this website, and its row for the zoom stays o
     let state = "{\"name\":\"state\",\"data\":${describe(0, [t], [], 1, false, false, false, ["null"], "on")}}"
     let site = "{\"cookies\":0,\"data\":\"\",\"grants\":[],\"quiet\":{\"on\":true,\"count\":3,\"site\":\"a.example\"}}"
     // The first two come before the click on the button is over.
-    for (keys, name, value, times, heard) in [("↓↓↓↓↓↓↓↓↓↓↓↓↓↓\n", "ui.quiet_here", "\"on\":false", 1u64, ""), ("↓↓↓↓↓↓↓↓↓↓↓↓↓→→\n\n", "ui.key", "zoom in", 2, "Zoom in"), ("↓↓↓↓↓↓↓↓↓↓↓↓↓→\n", "ui.key", "zoom reset", 1, "\"100%\"")] {
+    for (keys, name, value, times, heard) in [("↓↓↓↓↓↓↓↓↓↓↓↓↓↓↓\n", "ui.quiet_here", "\"on\":false", 1u64, ""), ("↓↓↓↓↓↓↓↓↓↓↓↓↓↓→→\n\n", "ui.key", "zoom in", 2, "Zoom in"), ("↓↓↓↓↓↓↓↓↓↓↓↓↓↓→\n", "ui.key", "zoom reset", 1, "\"100%\"")] {
         let (asked, wrong, here) = interface_told([state.clone()], [("ui.site", site.clone())], [(877.0, 58.0)], 1000.0, keys)
         assert wrong == "" && asked.count({ x => x.contains(name) && x.contains(value) }) == times && here.contains(heard)
     }

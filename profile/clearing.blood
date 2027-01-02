@@ -63,6 +63,7 @@ pub fn Browser.forget_data(mut b: Browser, share: Share) needs { Machine } {
                 for folder in [b.profile.folder_of_user(s.user()) for s in b.profile.spaces if s.id == 0 || s.is_apart] { b.profile.clear_kept(folder, ["cookies", GUESTS]) }
             }
             for s in b.profile.spaces { b.net.clear_cookies("", since, s.user()); b.net.forget_logins("", s.user()) }
+            for u in b.users { if is_guest_tab(u.0) { b.net.clear_cookies("", since, u.0); b.net.forget_logins("", u.0) } }
             b.net.clear_https("", since)
             b.profile.trails.retain { x => since > 0 && x.last < since }
         }

@@ -120,7 +120,7 @@ fn Tab.past(t: Tab, to: Option<u64> = .None) -> Option<PastTab> {
 
 /// Remembers a tab that is about to close.
 fn Browser.note_past(mut b: Browser, t: u64) needs { std.sys.Clock } {
-    if !b.options.window || b.is_driven || !b.tabs[t].is_own() || b.little(b.tabs[t].window).is_some() { return }
+    if !b.options.window || b.is_driven || !b.tabs[t].is_own() || b.tabs[t].is_guest() || b.little(b.tabs[t].window).is_some() { return }
     let (id, was) = (b.tabs[t].id, b.closed.len())
     if b.waits_for_later(id) { return b.save_soon() }
     if b.tabs[t].past() is .Some(p) { b.closed.push((PastTab { was_shown: id == b.cleared_from, ..p.clone() }, t)) }
@@ -154,7 +154,7 @@ fn Browser.tabs_and_places(b: Browser) -> (Vec<PastTab>, Vec<u32>) {
         let shown = if b.tab(f.active) is .Some(t) && b.tabs[t].is_settings() { f.came_from } else { f.active }
         let mine: Vec<PastTab> = []
         for t in b.tabs {
-            if t.window != f.id || !t.is_own() { continue }
+            if t.window != f.id || !t.is_own() || t.is_guest() { continue }
             let p = t.past() ?? continue
             ids.push(t.id)
             let window = if mine.is_empty() && f.shape is .Some(s) { s.words() } else { "" }

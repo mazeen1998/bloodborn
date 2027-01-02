@@ -1346,7 +1346,7 @@ priv fn describe(window: u32, tabs: [hemo.Tab], starred: [u32], active: u32, ful
         let print = "null"
         if t.print is .Some(p) { print = "{\"sheets\":${quote(p.sheets)},\"wide\":${p.is_wide},\"ground\":${p.has_ground},\"fixed\":${p.is_fixed}}" }
         let what = "\"id\":${t.id},\"page\":${if t.print.is_some() { 0u32 } else { t.live }},\"title\":${quote(if t.print.is_some() { "Print: ${t.name()}" } else if t.url.starts_with("file:") || t.is_settings() { t.name() } else { t.title.clone() })},\"url\":${quote(if t.print.is_some() { "" } else { t.url.clone() })},\"to\":${quote(if t.visits.is_empty() && t.print.is_none() { t.goal.clone() } else { "" })},\"print\":$print,\"offer\":$offer,\"link\":${quote(t.link)},\"dialog\":$dialog,\"question\":${quote(t.question())}"
-        let how = "\"fresh\":${!is_driven && t.is_fresh()},\"settings\":${t.is_settings()},\"crashed\":${quote(t.crashed)},\"stuck\":${t.is_stuck},\"asleep\":${t.is_asleep},\"failed\":${t.is_failed()},\"heard\":${t.is_heard},\"captures\":${quote(t.captures)},\"silent\":${t.is_silent},\"starred\":${starred.any({ id => id == t.id })},\"user\":${t.user},\"apart\":${!hemo.is_ours(t.user)},\"asks\":${quote_some(t.asked())},\"home\":${quote(t.home)},\"gone\":${t.is_gone()},\"space\":${t.space},\"group\":${if groups.any({ g => g.id == t.group }) { t.group } else { 0 }},\"everywhere\":${t.is_everywhere()},\"row\":${if has_rows { t.row } else { 0 }},\"part\":${t.part},\"here\":${!elsewhere.contains(t.id)},\"agent\":${if all.len() < agents.len() { agents[all.len()].clone() } else { "null" }}"
+        let how = "\"fresh\":${!is_driven && t.is_fresh()},\"settings\":${t.is_settings()},\"crashed\":${quote(t.crashed)},\"stuck\":${t.is_stuck},\"asleep\":${t.is_asleep},\"failed\":${t.is_failed()},\"heard\":${t.is_heard},\"captures\":${quote(t.captures)},\"silent\":${t.is_silent},\"starred\":${starred.any({ id => id == t.id })},\"user\":${t.user},\"apart\":${!hemo.is_ours(t.user)},\"guest\":${t.is_guest()},\"asks\":${quote_some(t.asked())},\"home\":${quote(t.home)},\"gone\":${t.is_gone()},\"space\":${t.space},\"group\":${if groups.any({ g => g.id == t.group }) { t.group } else { 0 }},\"everywhere\":${t.is_everywhere()},\"row\":${if has_rows { t.row } else { 0 }},\"part\":${t.part},\"here\":${!elsewhere.contains(t.id)},\"agent\":${if all.len() < agents.len() { agents[all.len()].clone() } else { "null" }}"
         all.push("{$what,$how,\"loading\":${t.loading},\"can_back\":${t.can_back()},\"can_forward\":${t.can_forward()},\"safety\":\"$safety\",\"zoom\":${t.zoom}}")
     }
     let bunches = ["{\"id\":${g.id},\"name\":${quote(g.name)},\"colour\":${quote(g.colour)},\"shut\":${g.is_shut}}" for g in groups]
@@ -1703,6 +1703,8 @@ priv fn serve(mut s: Shell, mut d: Desktop, mut b: hemo.Browser, name: str, p: s
             } else { b.move_over(tab, s.id, to.to_u64()) }
         }
         "ui.duplicate" => b.duplicate(number(p.get_view("tab")).to_u32())
+        "ui.guest_tab" => { let _ = b.open_guest_tab(s.id) }
+        "ui.again_as_guest" => { let _ = b.again_as_guest(number(p.get_view("tab")).to_u32()) }
         "ui.sleep" => return "{\"result\":${b.put_to_sleep(number(p.get_view("tab")).to_u32())}}"
         "ui.pin" => b.pin(number(p.get_view("tab")).to_u32(), word(p, "what"), word(p, "into"), word(p, "before"), word(p, "from"), word(p, "name"))
         "ui.unpin" => b.unpin(word(p, "what"), word(p, "folder"), if is_on(p, "stays") { s.id } else { 0 })
@@ -1778,6 +1780,7 @@ priv fn serve(mut s: Shell, mut d: Desktop, mut b: hemo.Browser, name: str, p: s
                 let source = (try url.parse(base, .None)).ok() ?? return "{}"
                 if hemo.net.keeps_out(source, to) is .Some(why) { s.tell(mut b, "notice", quote(why)); return "{}" }
             }
+            if is_on(p, "as_guest") { user = b.new_guest() }
             let beside = number(p.get_view("beside")).to_u32()
             if guest { open_private(mut d, b, [address.clone()]) }
             else if apart { b.open_window(address, user, from, via) }

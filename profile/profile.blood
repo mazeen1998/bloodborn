@@ -292,7 +292,7 @@ fn clean_leftovers(folder: str) needs { std.sys.Fs, std.sys.ProcSys, Win32 } {
 /// folder each.
 fn Profile.folder_for(p: Profile, owner: str) -> str { p.folder_of_user(owner_parts(owner).0) }
 
-fn Profile.folder_of_user(p: Profile, user: u32) -> str { if p.folder == "" || !is_ours(user) { "" } else if user == 0 { p.folder.clone() } else { "${p.folder}/space-${user - OF_SPACES}" } }
+fn Profile.folder_of_user(p: Profile, user: u32) -> str { if p.folder == "" || !is_ours(user) || is_guest_tab(user) { "" } else if user == 0 { p.folder.clone() } else { "${p.folder}/space-${user - OF_SPACES}" } }
 
 /// The `localStorage` of an origin.
 fn Profile.storage(mut p: Profile, origin: str) -> Vec<(str, str)> needs { std.sys.Fs, std.sys.Random } {

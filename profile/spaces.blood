@@ -169,7 +169,7 @@ pub fn Browser.move_to_space(mut b: Browser, tab: u32, space: u32) needs { Machi
     let t = b.tab(tab) ?? return
     let i = b.profile.spaces.find_index({ s => s.id == space }) ?? return
     let (window, root, home, past) = (b.tabs[t].window, b.profile.spaces[i].root(), b.tabs[t].home.clone(), b.tabs[t].past())
-    let (is_same, was) = (b.tabs[t].user == b.profile.spaces[i].user(), b.tabs[t].space)
+    let (is_same, was) = (b.tabs[t].is_guest() || b.tabs[t].user == b.profile.spaces[i].user(), b.tabs[t].space)
     if b.tabs[t].agent != 0 || was == space || was == EVERYWHERE || !is_same && past.is_none() { return }
     b.leave_row(tab)
     let all = shelve(b.profile.stars)

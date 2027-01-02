@@ -1,0 +1,30 @@
+/// Guest tabs: each has sign-ins of its own, which begin empty and are gone once it closes, with the tabs that it opened. So the same website can be there twice, as
+/// the user and as somebody whom it doesn't know: in two accounts, or in a meeting without one. They ask for the camera and the screen as any other, and the history
+/// has where they were. What websites keep there is never on the disk, and no such tab comes back.
+namespace hemo
+
+/// `Tab.user` in one is a number behind this. Those of spaces end before: `grants_in`.
+priv const OF_GUEST_TABS: u32 = 4_200_000_000
+
+fn is_guest_tab(user: u32) -> bool { user >= OF_GUEST_TABS && user != ANYBODY }
+
+pub fn Tab.is_guest(t: Tab) -> bool { is_guest_tab(t.user) }
+
+/// Somebody whom no website knows. `tend_agents` forgets them after their last tab.
+pub fn Browser.new_guest(mut b: Browser) -> u32 {
+    let user = OF_GUEST_TABS + b.take_number()
+    b.users.push((user, Guise {}))
+    user
+}
+
+/// Opens an empty tab for a guest.
+pub fn Browser.open_guest_tab(mut b: Browser, window: u32) -> u32 needs { Machine } { let user = b.new_guest(); b.open_tab("about:blank", true, user, 0, window) }
+
+/// Opens the page of a tab once more, next to it and as a guest. What it is there for stays as it is.
+pub fn Browser.again_as_guest(mut b: Browser, id: u32) -> u32 needs { Machine } {
+    let t = b.tab(id) ?? return 0
+    let address = b.tabs[t].url.clone()
+    if !(scheme_of(address) is "http" | "https") { return 0 }
+    let user = b.new_guest()
+    b.open_tab(address, true, user, id)
+}

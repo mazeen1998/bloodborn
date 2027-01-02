@@ -59,7 +59,7 @@ fn Browser.ask_fields(mut b: Browser, take: bool) {
         let number = b.pages[i].number
         let (top, id) = b.top_of(number) ?? continue
         let t = b.tab(id) ?? continue
-        if top != b.tabs[t].live || !b.has_window(t) || !b.tabs[t].is_own() || take && !b.keeps_text(t, i) { continue }
+        if top != b.tabs[t].live || !b.has_window(t) || !b.tabs[t].is_own() || b.tabs[t].is_guest() || take && !b.keeps_text(t, i) { continue }
         b.newer.writing.pending.push((number, b.tabs[t].made, b.tabs[t].at))
         b.pages[i].send(.Fields { ask, take })
     }

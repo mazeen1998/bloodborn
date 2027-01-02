@@ -304,7 +304,8 @@ pub fn Browser.pin(mut b: Browser, tab: u32, what: str, into: str, before: str, 
         if !can_star(b.tabs[t].url) || b.tabs[t].agent != 0 { return }
         what = b.tabs[t].url.clone()
         title = if b.tabs[t].origin_failed { "" } else { b.tabs[t].title.clone() }
-        if stays {
+        // That of a guest stays one that goes, and only its address is kept.
+        if stays && !b.tabs[t].is_guest() {
             // There can be another one in this window that stands for it already.
             for i in 0..b.tabs.len() { if b.tabs[i].window == b.tabs[t].window && b.tabs[i].home == what && b.tabs[i].space == space { b.let_go(i) } }
             b.tabs[t].home = what.clone()
