@@ -354,11 +354,11 @@ test "the tabs of the last time come back in their windows" {
             // The first window of the next start is the first of these, if they come back into it: after an update, or whenever somebody wants that.
             for (again, reopens) in [(false, false), (true, false), (false, true)] {
                 b.options.again = again
-                b.reopen_at_start(reopens)
+                b.reopen_at_start(if reopens { "on" } else { "ask" })
                 b.let_keep()
                 assert last_shape(b.options) == if again || reopens { .Some(all[0]) } else { .None }
             }
-            b.reopen_at_start(false)
+            b.reopen_at_start("ask")
             for id in ids { b.close_tab(id) }
             b.close_front(b.front())
             b.closed = b.profile.past_tabs()
